@@ -120,6 +120,30 @@ export interface FinanceStatisticsBreakdown {
   categories: FinanceStatisticsCategory[];
 }
 
+export interface FinanceStatisticsHistoryPeriod {
+  start: string;
+  end: string;
+  inProgress: boolean;
+  complete: boolean;
+}
+
+export interface FinanceStatisticsHistoryCategory {
+  id: string;
+  name: string;
+  amounts: (string | null)[];
+}
+
+export interface FinanceStatisticsHistoryBreakdown {
+  totalAmounts: (string | null)[];
+  categories: FinanceStatisticsHistoryCategory[];
+}
+
+export interface FinanceStatisticsHistory {
+  periods: FinanceStatisticsHistoryPeriod[];
+  income: FinanceStatisticsHistoryBreakdown;
+  expense: FinanceStatisticsHistoryBreakdown;
+}
+
 export type FinanceStatisticsCurrency = FinanceCurrency | 'month';
 
 export interface FinanceStatisticsResult {
@@ -137,6 +161,7 @@ export interface FinanceStatistics {
   availableSince: string;
   income: FinanceStatisticsBreakdown;
   expense: FinanceStatisticsBreakdown;
+  history?: FinanceStatisticsHistory;
   net: string;
   previousNet: string;
   uncategorizedIncome: string;

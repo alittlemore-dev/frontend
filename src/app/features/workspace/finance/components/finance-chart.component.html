@@ -3,7 +3,18 @@
   @if (!nonzero()) {
     <p class="text-body-secondary">{{ 'finance.statistics.empty' | t }}</p>
   }
+  @if (history() && (trendLine() || hasInProgress())) {
+    <p class="finance-history-legend text-body-secondary small mb-1">
+      @if (trendLine()) {
+        <span class="finance-trend-key">{{ 'finance.statistics.history.trend' | t }}</span>
+      }
+      @if (hasInProgress()) {
+        <span>* {{ 'finance.statistics.history.inProgress' | t }}</span>
+      }
+    </p>
+  }
   <svg
+    [class.finance-history-plot]="history()"
     [attr.viewBox]="'0 0 720 ' + height()"
     role="group"
     [attr.aria-label]="title() + ' · ' + symbol()"
@@ -61,34 +72,45 @@
     } @else {
       <line x1="35" x2="705" [attr.y1]="zeroY()" [attr.y2]="zeroY()" />
       @for (bar of bars(); track bar.id) {
-        <rect
-          cdkOverlayOrigin
-          #origin="cdkOverlayOrigin"
-          class="finance-bar finance-chart-mark"
-          [class.active]="tooltip()?.datum?.id === bar.id"
-          [attr.x]="bar.x"
-          [attr.y]="bar.y"
-          [attr.width]="bar.width"
-          [attr.height]="bar.height"
-          [class.finance-chart-link]="drilldown()"
-          [attr.role]="drilldown() ? 'button' : 'img'"
-          (click)="selectDatum(bar.id)"
-          (keydown.enter)="selectDatum(bar.id, $event)"
-          (keydown.space)="selectDatum(bar.id, $event)"
-          tabindex="0"
-          [attr.aria-label]="bar.label + ': ' + money(bar.amount)"
-          [attr.aria-describedby]="tooltip()?.datum?.id === bar.id ? tooltipId : null"
-          (pointerenter)="showTooltip(bar, origin, 'pointer')"
-          (pointerleave)="scheduleHide()"
-          (focus)="showTooltip(bar, origin, 'focus')"
-          (blur)="blurTooltip()"
-          (keydown.escape)="hideTooltip()"
-        />
+        @if (!history() || bar.amount !== null) {
+          <rect
+            cdkOverlayOrigin
+            #origin="cdkOverlayOrigin"
+            class="finance-bar finance-chart-mark"
+            [class.active]="tooltip()?.datum?.id === bar.id"
+            [class.finance-bar-in-progress]="bar.inProgress"
+            [attr.x]="bar.x"
+            [attr.y]="history() && bar.height === 0 ? bar.y - 1 : bar.y"
+            [attr.width]="bar.width"
+            [attr.height]="history() ? bar.height || 1 : bar.height"
+            [class.finance-chart-link]="drilldown()"
+            [attr.role]="drilldown() ? 'button' : 'img'"
+            (click)="selectDatum(bar.id)"
+            (keydown.enter)="selectDatum(bar.id, $event)"
+            (keydown.space)="selectDatum(bar.id, $event)"
+            tabindex="0"
+            [attr.aria-label]="datumLabel(bar) + ': ' + money(bar.amount)"
+            [attr.aria-describedby]="tooltip()?.datum?.id === bar.id ? tooltipId : null"
+            (pointerenter)="showTooltip(bar, origin, 'pointer')"
+            (pointerleave)="scheduleHide()"
+            (focus)="showTooltip(bar, origin, 'focus')"
+            (blur)="blurTooltip()"
+            (keydown.escape)="hideTooltip()"
+          />
+        }
         @if (bar.showLabel) {
-          <text [attr.x]="bar.labelX" y="250" text-anchor="middle">
-            {{ bar.axisLabel ?? bar.label }}
+          <text
+            [class.finance-compact-label]="bar.showCompactLabel"
+            [attr.x]="bar.labelX"
+            y="250"
+            text-anchor="middle"
+          >
+            {{ (bar.axisLabel ?? bar.label) + (bar.inProgress ? '*' : '') }}
           </text>
         }
+      }
+      @if (trendLine(); as points) {
+        <polyline class="finance-trend-line" [attr.points]="points" aria-hidden="true" />
       }
     }
   </svg>
@@ -108,7 +130,7 @@
                   <rect width="1" height="1" [attr.fill]="row.fill" />
                 </svg>
               }
-              {{ row.label }}
+              {{ datumLabel(row) }}
             </th>
             <td class="text-end">{{ money(row.amount) }}</td>
             @if (kind() === 'pie') {
@@ -138,7 +160,7 @@
       (pointerenter)="retainTooltip()"
       (pointerleave)="scheduleHide()"
     >
-      <span class="finance-chart-tooltip-label">{{ tip.datum.label }}</span>
+      <span class="finance-chart-tooltip-label">{{ datumLabel(tip.datum) }}</span>
       <span class="finance-chart-tooltip-value">{{ money(tip.datum.amount) }}</span>
       @if (tip.percentage !== undefined) {
         <span class="finance-chart-tooltip-percentage">{{ percentage(tip.percentage) }}</span>

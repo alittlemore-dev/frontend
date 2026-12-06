@@ -18,6 +18,38 @@ svg {
   fill: var(--accent-color);
   fill-opacity: 0.8;
 }
+.finance-bar-in-progress {
+  fill-opacity: 0.4;
+}
+.finance-trend-line {
+  fill: none;
+  stroke: var(--main-text-color);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.finance-history-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.finance-trend-key::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 1rem;
+  margin-inline-end: 0.35rem;
+  border-top: 2px solid var(--main-text-color);
+}
+@media (max-width: 575px) {
+  .finance-history-plot text {
+    display: none;
+    font-size: 24px;
+  }
+  .finance-history-plot .finance-compact-label {
+    display: initial;
+  }
+}
 line {
   stroke: var(--border-color-soft);
 }

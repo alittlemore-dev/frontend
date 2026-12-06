@@ -4,6 +4,7 @@ import { TranslatePipe } from '../../../../core/i18n/translate.pipe';
 import { formatFinanceDate, financePeriodEnd } from '../utils/finance-time';
 import { FinanceBudgetColumnComponent } from '../components/finance-budget-column.component';
 import { FinanceChartComponent, FinanceChartDatum } from '../components/finance-chart.component';
+import { FinanceStatisticsHistoryComponent } from '../components/finance-statistics-history.component';
 import {
   FinanceCategory,
   FinanceCurrency,
@@ -17,7 +18,12 @@ import { formatFinanceMoney } from '../utils/finance-format';
 @Component({
   selector: 'app-finance-statistics-report',
   standalone: true,
-  imports: [TranslatePipe, FinanceBudgetColumnComponent, FinanceChartComponent],
+  imports: [
+    TranslatePipe,
+    FinanceBudgetColumnComponent,
+    FinanceChartComponent,
+    FinanceStatisticsHistoryComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './finance-statistics-report.component.html',
   styleUrl: './finance-statistics-panel.component.scss',

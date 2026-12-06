@@ -1,0 +1,32 @@
+<app-finance-chart
+  [title]="totalTitle()"
+  [currency]="currency()"
+  [data]="totals().data"
+  [trend]="totals().trend"
+  [history]="true"
+/>
+
+@if (selected()) {
+  <div class="d-flex flex-wrap align-items-center gap-2 mt-4 mb-3">
+    <label [for]="categoryInputId">{{ 'finance.statistics.history.category' | t }}</label>
+    <ds-site-select
+      class="finance-history-category-select"
+      controlSize="small"
+      appearance="default"
+      [inputId]="categoryInputId"
+      [options]="options()"
+      [value]="selectedValue()"
+      [required]="true"
+      [invalid]="false"
+      [controlDisabled]="false"
+      (valueChange)="selectedId.set($event)"
+    />
+  </div>
+  <app-finance-chart
+    [title]="categoryTitle()"
+    [currency]="currency()"
+    [data]="category().data"
+    [trend]="category().trend"
+    [history]="true"
+  />
+}

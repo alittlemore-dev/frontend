@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { SiteSelectComponent } from '@alittlemore.dev/design-system';
 import { provideI18nTesting } from '../../../../testing/i18n-testing';
+import { FinanceChartComponent } from '../components/finance-chart.component';
 import { FINANCE_TEST_STATISTICS as STATISTICS } from '../testing/finance-fixtures';
 import { FinanceStatisticsReportComponent } from './finance-statistics-report.component';
 
@@ -72,6 +75,57 @@ describe('FinanceStatisticsReportComponent', () => {
     expect(root.textContent).toContain('13:00');
     expect(root.textContent).toContain('10');
   });
+
+  it.each(['income', 'expense'] as const)(
+    'switches the %s category history locally and excludes the current amount from its trend',
+    (kind) => {
+      const fixture = TestBed.createComponent(FinanceStatisticsReportComponent);
+      fixture.componentRef.setInput('timeZone', 'UTC');
+      const breakdown = {
+        totalAmounts: ['30', '50', '20', '999'],
+        categories: [
+          { id: 'food', name: 'Food', amounts: ['10', '40', '20', '999'] },
+          { id: 'transport', name: 'Transport', amounts: ['20', '10', '0', '0'] },
+        ],
+      };
+      fixture.componentRef.setInput('statistics', {
+        ...STATISTICS,
+        history: {
+          periods: [1, 2, 3, 4].map((month) => ({
+            start: `2026-0${month}-01T00:00:00Z`,
+            end: `2026-0${month + 1}-01T00:00:00Z`,
+            inProgress: month === 4,
+            complete: month !== 4,
+          })),
+          income: breakdown,
+          expense: breakdown,
+        },
+      });
+      fixture.componentRef.setInput('tab', kind);
+      fixture.detectChanges();
+
+      const history = fixture.debugElement.query(By.css('app-finance-statistics-history'));
+      const chart = history.queryAll(By.directive(FinanceChartComponent))[1];
+      const select = history.query(By.directive(SiteSelectComponent));
+      const rowValues = () =>
+        Array.from((chart.nativeElement as HTMLElement).querySelectorAll('td'), (cell) =>
+          cell.textContent?.trim(),
+        );
+      expect(chart.nativeElement.textContent).toContain('Food');
+      expect(rowValues().at(-1)).toMatch(/999/);
+      expect(chart.nativeElement.textContent).toContain('finance.statistics.history.inProgress');
+      const initialTrend = (chart.componentInstance as FinanceChartComponent).trend()!;
+      expect(initialTrend[1].index).toBe(2);
+      expect(initialTrend[1].amount - initialTrend[0].amount).toBeCloseTo(10);
+      expect((chart.nativeElement as HTMLElement).querySelector('polyline')).not.toBeNull();
+
+      (select.componentInstance as SiteSelectComponent).valueChange.emit('category:transport');
+      fixture.detectChanges();
+      expect(chart.nativeElement.textContent).toContain('Transport');
+      expect(rowValues().at(-1)).toMatch(/0/);
+      expect((chart.componentInstance as FinanceChartComponent).trend()?.[1].amount).toBe(0);
+    },
+  );
 
   it.each(['income', 'expense'] as const)(
     'shows past and current day rows for %s while preserving future buckets in the chart',

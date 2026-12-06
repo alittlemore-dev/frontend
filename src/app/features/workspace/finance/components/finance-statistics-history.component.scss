@@ -1,0 +1,9 @@
+.finance-history-category-select {
+  inline-size: 100%;
+}
+
+@media (min-width: 576px) {
+  .finance-history-category-select {
+    inline-size: min(16rem, 100%);
+  }
+}

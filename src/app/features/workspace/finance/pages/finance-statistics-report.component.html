@@ -124,5 +124,17 @@
         [aligned]="true"
       />
     </div>
+    @if (data.history; as history) {
+      @if (history.periods.length && tab() === kind) {
+        <app-finance-statistics-history
+          class="d-block mt-4"
+          [history]="history"
+          [currency]="data.currency"
+          [period]="data.period"
+          [kind]="kind"
+          [timeZone]="data.timezoneName"
+        />
+      }
+    }
   </div>
 }

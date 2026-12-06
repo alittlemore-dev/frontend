@@ -19,12 +19,14 @@ import { TranslatePipe } from '../../../../core/i18n/translate.pipe';
 import { FinanceCurrency, FINANCE_CURRENCY_SYMBOLS } from '../models/finance.model';
 import { financeChartColors } from '../utils/finance-chart-colors';
 import { formatFinanceMoney } from '../utils/finance-format';
+import { FinanceTrend } from '../utils/finance-trend';
 
 export interface FinanceChartDatum {
   id: string;
   label: string;
   axisLabel?: string;
   amount: string | null;
+  inProgress?: boolean;
 }
 
 interface FinanceChartTooltip {
@@ -65,6 +67,8 @@ export class FinanceChartComponent {
   readonly drilldown = input(false);
   readonly datumSelected = output<string>();
   readonly kind = input<'vertical' | 'horizontal' | 'pie'>('vertical');
+  readonly history = input(false);
+  readonly trend = input<FinanceTrend | null>(null);
   readonly scale = input<readonly number[]>([]);
   readonly height = computed(() =>
     this.kind() === 'horizontal' ? Math.max(100, this.data().length * 36 + 28) : 260,
@@ -73,11 +77,21 @@ export class FinanceChartComponent {
     const values = this.scale().length
       ? this.scale()
       : this.data().map((row) => Number(row.amount ?? 0));
-    const min = Math.min(0, ...values);
-    const max = Math.max(0, ...values);
+    const trendValues = this.trend()?.map((point) => point.amount) ?? [];
+    const min = Math.min(0, ...values, ...trendValues);
+    const max = Math.max(0, ...values, ...trendValues);
     return { min, max: max === min ? min + 1 : max };
   });
   readonly zeroY = computed(() => this.y(0));
+  readonly hasInProgress = computed(() => this.data().some((row) => row.inProgress));
+  readonly trendLine = computed(() =>
+    this.trend()
+      ?.map(
+        ({ index, amount }) =>
+          `${40 + (660 / this.data().length) * (index + 0.5)},${this.y(amount)}`,
+      )
+      .join(' '),
+  );
   readonly bars = computed(() =>
     this.data().map((row, index, rows) => {
       const value = Number(row.amount ?? 0);
@@ -91,7 +105,9 @@ export class FinanceChartComponent {
         width: slot * 0.7,
         height: Math.abs(y - this.zeroY()),
         labelX: 40 + slot * (index + 0.5),
-        showLabel: rows.length <= 12 || index % Math.ceil(rows.length / 10) === 0,
+        showLabel:
+          !!row.inProgress || rows.length <= 12 || index % Math.ceil(rows.length / 10) === 0,
+        showCompactLabel: index === rows.length - 1 || (index % 3 === 0 && index < rows.length - 2),
         rowY: index * 36 + 10,
         horizontalWidth: (value / Math.max(Number.MIN_VALUE, this.range().max)) * 390,
       };
@@ -212,6 +228,12 @@ export class FinanceChartComponent {
     return amount === null
       ? this.i18n.translate('finance.notSet')
       : formatFinanceMoney(amount, this.currency(), this.i18n.dateLocale());
+  }
+
+  datumLabel(row: FinanceChartDatum): string {
+    return row.inProgress
+      ? `${row.label} · ${this.i18n.translate('finance.statistics.history.inProgress')}`
+      : row.label;
   }
 
   percentage(value: number): string {
