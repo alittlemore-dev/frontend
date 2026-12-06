@@ -14,9 +14,12 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 RUN apk add --no-cache --upgrade \
-    libcrypto3=3.5.9-r1 \
-    libssl3=3.5.9-r1 \
+    busybox=1.37.0-r32 \
+    busybox-binsh=1.37.0-r32 \
+    libcrypto3=3.5.10-r0 \
+    libssl3=3.5.10-r0 \
     musl-utils=1.2.6-r3 \
+    ssl_client=1.37.0-r32 \
     zlib=1.4-r0
 
 COPY package*.json ./
