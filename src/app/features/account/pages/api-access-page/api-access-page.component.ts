@@ -23,7 +23,15 @@ import {
   ModalScrollDirective,
   formatLocalizedDate,
 } from '@alittlemore.dev/design-system';
-import { Subscription, forkJoin } from 'rxjs';
+import {
+  Observable,
+  Subject,
+  Subscription,
+  finalize,
+  firstValueFrom,
+  forkJoin,
+  switchMap,
+} from 'rxjs';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../core/i18n/translate.pipe';
 import { ApiPermission, ApiToken } from '../../models/api-token.model';
@@ -58,7 +66,6 @@ export class ApiAccessPageComponent implements OnInit {
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nService);
   private secretRequest: Subscription | null = null;
-  private actionGeneration = 0;
   readonly tokens = signal<ApiToken[]>([]);
   readonly permissions = signal<ApiPermission[]>([]);
   readonly selectedPermissions = signal<ReadonlySet<string>>(new Set());
@@ -304,7 +311,8 @@ export class ApiAccessPageComponent implements OnInit {
 
   requestSecret(token: ApiToken, action: 'show' | 'copy'): void {
     if (this.busy() || token.status !== 'active') return;
-    this.clearSecrets();
+    if (action === 'show') this.clearSecrets();
+    else this.clearSecretAction();
     this.message.set(null);
     this.secretAction.set({ id: token.id, action });
   }
@@ -319,41 +327,53 @@ export class ApiAccessPageComponent implements OnInit {
     }
     const password = this.actionPassword.value;
     this.actionPassword.reset();
-    const generation = ++this.actionGeneration;
     this.busy.set(true);
-    this.secretRequest = this.service
-      .reveal(action.id, password)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (value) => {
-          this.busy.set(false);
-          this.secretAction.set(null);
-          if (action.action === 'show') {
-            this.revealed.set({ id: action.id, value });
-            this.feedback('shown');
-          } else {
-            const clipboard = this.document.defaultView?.navigator.clipboard;
-            if (!clipboard) {
-              this.feedback('copyFailed', true);
-              return;
-            }
-            void clipboard.writeText(value).then(
-              () => {
-                if (generation === this.actionGeneration && !this.destroyRef.destroyed)
-                  this.feedback('copied');
-              },
-              () => {
-                if (generation === this.actionGeneration && !this.destroyRef.destroyed)
-                  this.feedback('copyFailed', true);
-              },
-            );
-          }
-        },
-        error: () => {
-          this.busy.set(false);
-          this.feedback('revealFailed', true);
-        },
-      });
+    const reveal = this.service.reveal(action.id, password);
+    const result: Observable<string | boolean> =
+      action.action === 'copy' ? this.copySecret(reveal) : reveal;
+    this.secretRequest = result.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (value) => {
+        this.busy.set(false);
+        this.secretAction.set(null);
+        if (typeof value === 'string') {
+          this.revealed.set({ id: action.id, value });
+          this.feedback('shown');
+        } else {
+          this.feedback(value ? 'copied' : 'copyFailed', !value);
+        }
+      },
+      error: () => {
+        this.busy.set(false);
+        this.feedback('revealFailed', true);
+      },
+    });
+  }
+
+  private copySecret(reveal: Observable<string>): Observable<boolean> {
+    const content = new Subject<Blob>();
+    // Start the clipboard write while the password form still has user activation.
+    const write = this.writeClipboard(firstValueFrom(content));
+    return reveal.pipe(
+      switchMap((value) => {
+        content.next(new Blob([value], { type: 'text/plain' }));
+        return write;
+      }),
+      finalize(() => content.complete()),
+    );
+  }
+
+  private async writeClipboard(content: Promise<Blob>): Promise<boolean> {
+    const browser = this.document.defaultView;
+    const clipboard = browser?.navigator.clipboard;
+    // A denied write may leave the browser's ClipboardItem data promise unread.
+    void content.catch(() => undefined);
+    if (!clipboard?.write || !browser?.ClipboardItem) return false;
+    try {
+      await clipboard.write([new browser.ClipboardItem({ 'text/plain': content })]);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   hide(): void {
@@ -362,7 +382,7 @@ export class ApiAccessPageComponent implements OnInit {
   }
 
   cancelSecret(): void {
-    this.clearSecrets();
+    this.clearSecretAction();
     this.message.set(null);
   }
 
@@ -393,14 +413,17 @@ export class ApiAccessPageComponent implements OnInit {
   }
 
   private clearSecrets(): void {
-    this.actionGeneration++;
+    this.clearSecretAction();
+    this.revealed.set(null);
+    this.form.controls.password.reset();
+  }
+
+  private clearSecretAction(): void {
     this.secretRequest?.unsubscribe();
     this.secretRequest = null;
     if (this.secretAction() !== null) this.busy.set(false);
-    this.revealed.set(null);
     this.secretAction.set(null);
     this.actionPassword.reset();
-    this.form.controls.password.reset();
   }
 
   private feedback(key: string, failed = false): void {

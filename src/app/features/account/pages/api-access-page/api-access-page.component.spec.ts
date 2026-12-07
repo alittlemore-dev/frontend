@@ -33,7 +33,8 @@ describe('ApiAccessPageComponent', () => {
     reveal: jest.Mock;
     revoke: jest.Mock;
   };
-  let copy: jest.Mock;
+  let copy: jest.Mock<Promise<void>, [ClipboardItem[]]>;
+  let clipboardText: string | undefined;
 
   beforeEach(async () => {
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -56,10 +57,24 @@ describe('ApiAccessPageComponent', () => {
       reveal: jest.fn(() => of('example-token-value')),
       revoke: jest.fn(() => of({ ...token, status: 'revoked' })),
     };
-    copy = jest.fn(() => Promise.resolve());
+    clipboardText = undefined;
+    copy = jest.fn(async ([item]: ClipboardItem[]) => {
+      const blob = await item.getType('text/plain');
+      clipboardText = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsText(blob);
+      });
+    });
+    Object.defineProperty(window, 'ClipboardItem', {
+      configurable: true,
+      value: jest.fn((data: Record<string, Promise<Blob>>) => ({
+        getType: (type: string) => data[type],
+      })),
+    });
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
-      value: { writeText: copy },
+      value: { write: copy },
     });
     await TestBed.configureTestingModule({
       imports: [ApiAccessPageComponent],
@@ -130,7 +145,7 @@ describe('ApiAccessPageComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('example-token-value');
   });
 
-  it('requires a new password for every show and copy and never copies the displayed value', async () => {
+  it('starts a clipboard write at password confirmation and keeps the revealed token visible', async () => {
     expect(
       fixture.nativeElement.querySelector('button[aria-label="account.apiAccess.copy"]'),
     ).toBeNull();
@@ -151,17 +166,30 @@ describe('ApiAccessPageComponent', () => {
     expect(
       fixture.nativeElement.querySelector('button[aria-label="account.apiAccess.copy"] svg'),
     ).not.toBeNull();
-    service.reveal.mockReturnValueOnce(of('new-example-token-value'));
+    const pending = new Subject<string>();
+    service.reveal.mockReturnValueOnce(pending);
     click('account.apiAccess.copy');
-    expect(fixture.nativeElement.textContent).not.toContain('example-token-value');
+    expect(fixture.nativeElement.textContent).toContain('example-token-value');
     expect(copy).not.toHaveBeenCalled();
     input('#api-action-password-example-id', 'second-password');
-    component.confirmSecret();
-    await Promise.resolve();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('article form button[type="submit"]') as HTMLButtonElement
+    ).click();
     expect(service.reveal).toHaveBeenLastCalledWith(token.id, 'second-password');
-    expect(copy).toHaveBeenCalledWith('new-example-token-value');
+    expect(copy).toHaveBeenCalledTimes(1);
+    expect(clipboardText).toBeUndefined();
+    pending.next('new-example-token-value');
+    pending.complete();
+    await copy.mock.results[0].value;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(clipboardText).toBe('new-example-token-value');
+    expect(fixture.nativeElement.textContent).toContain('example-token-value');
     expect(fixture.nativeElement.textContent).not.toContain('new-example-token-value');
+    expect(fixture.nativeElement.querySelector('article form')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain(
+      'account.apiAccess.copied',
+    );
   });
 
   it.each(['show', 'copy'] as const)(
@@ -175,9 +203,10 @@ describe('ApiAccessPageComponent', () => {
       expect(fixture.nativeElement.querySelector('[role="status"], [role="alert"]')).toBeNull();
       expect(
         fixture.nativeElement.querySelector('[data-testid="api-token-value"]').textContent,
-      ).toContain('••••');
+      ).toContain(action === 'copy' ? 'example-token-value' : '••••');
       expect(service.reveal).toHaveBeenCalledTimes(action === 'copy' ? 1 : 0);
       expect(copy).not.toHaveBeenCalled();
+      if (action === 'copy') click('account.apiAccess.hide');
       click('account.apiAccess.show');
       expect(
         (fixture.nativeElement.querySelector('#api-action-password-example-id') as HTMLInputElement)
@@ -185,6 +214,37 @@ describe('ApiAccessPageComponent', () => {
       ).toBe('');
     },
   );
+
+  it('keeps the token visible when the browser refuses the copy', async () => {
+    copy.mockRejectedValueOnce(new Error('Denied'));
+    show();
+    click('account.apiAccess.copy');
+    input('#api-action-password-example-id', 'second-password');
+    component.confirmSecret();
+    await copy.mock.results[0].value.catch(() => undefined);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('example-token-value');
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'account.apiAccess.copyFailed',
+    );
+  });
+
+  it('does not copy when password confirmation fails', async () => {
+    show();
+    service.reveal.mockReturnValueOnce(throwError(() => new Error('Invalid password')));
+    click('account.apiAccess.copy');
+    input('#api-action-password-example-id', 'wrong-password');
+    component.confirmSecret();
+    await expect(copy.mock.results[0].value).rejects.toThrow();
+    fixture.detectChanges();
+    expect(clipboardText).toBeUndefined();
+    expect(fixture.nativeElement.textContent).toContain('example-token-value');
+    expect(fixture.nativeElement.querySelector('article form')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'account.apiAccess.revealFailed',
+    );
+  });
 
   it('clears a displayed secret on hide, navigation and destruction', () => {
     show();
