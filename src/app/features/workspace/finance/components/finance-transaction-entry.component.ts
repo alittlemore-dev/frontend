@@ -7,6 +7,8 @@ import {
   SiteSelectOption,
 } from '@alittlemore.dev/design-system';
 import {
+  afterNextRender,
+  Injector,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -17,21 +19,31 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { ReceiptEditorComponent } from './receipt-editor.component';
 import { financeDatePickerLabels } from './asset-date.component';
 import { I18nService } from '../../../../core/i18n/i18n.service';
+import {
+  WorkspaceFieldFocusService,
+  WorkspaceFieldTargetDirective,
+} from '../../form-field-focus.directive';
 import { TranslatePipe } from '../../../../core/i18n/translate.pipe';
 import { FinanceCategory, FinanceCurrency, FinanceTransactionEntry } from '../models/finance.model';
+import { formatFinanceAmount } from '../utils/finance-format';
 import { FINANCE_CURRENCY_OPTIONS } from '../utils/finance-select-options';
 
 @Component({
   selector: 'app-finance-transaction-entry',
   standalone: true,
+  providers: [WorkspaceFieldFocusService],
   imports: [
+    WorkspaceFieldTargetDirective,
     TextareaAutosizeDirective,
+    ReceiptEditorComponent,
     ReactiveFormsModule,
     LocalizedDatePickerComponent,
     LocalizedDateTimePickerComponent,
@@ -43,6 +55,8 @@ import { FINANCE_CURRENCY_OPTIONS } from '../utils/finance-select-options';
   styleUrl: './finance-transaction-entry.component.scss',
 })
 export class FinanceTransactionEntryComponent {
+  private readonly injector = inject(Injector);
+  private readonly fieldFocus = inject(WorkspaceFieldFocusService);
   readonly i18n = inject(I18nService);
   readonly inputId = input.required<string>();
   readonly initialValue = input.required<FinanceTransactionEntry>();
@@ -51,11 +65,24 @@ export class FinanceTransactionEntryComponent {
     readonly { id: string; name: string; currency: FinanceCurrency }[] | null
   >(null);
   readonly dateLabels = computed(() => financeDatePickerLabels(this.i18n));
-  private readonly availableCategories = computed(() => this.assetPositions() ?? this.categories());
+  private readonly availableCategories = computed(
+    () =>
+      this.assetPositions() ??
+      this.categories().filter(
+        (category) => !category.archived || category.id === this.initialValue().categoryId,
+      ),
+  );
   readonly min = input.required<string>();
   readonly max = input.required<string>();
   readonly timeZone = input.required<string>();
   readonly saving = input.required<boolean>();
+  readonly saveError = input<string | null>(null);
+  readonly hasFiles = input(false);
+  readonly expense = input(false);
+  readonly locked = input(false);
+  readonly detailed = signal(false);
+  readonly showItems = signal(false);
+  readonly receiptEditor = viewChild(ReceiptEditorComponent);
   readonly editing = input(false);
   readonly allowAddAnother = input(false);
   readonly saveAttempted = signal(false);
@@ -77,6 +104,32 @@ export class FinanceTransactionEntryComponent {
       validators: [Validators.maxLength(2000)],
     }),
   });
+
+  readonly canSwitchMode = computed(
+    () => this.expense() && (!this.locked() || !this.initialValue().receipt),
+  );
+  readonly modeOptions = computed<readonly SiteSelectOption[]>(() => {
+    this.i18n.language();
+    return ['simple', 'detailed'].map((value) => ({
+      value,
+      label: this.i18n.translate('finance.receipt.' + value),
+    }));
+  });
+
+  readonly amountLabel = computed(() => {
+    if (!this.detailed() || this.locked()) return 'finance.transaction.amount';
+    return this.receiptEditor()?.result().tax.rows.length
+      ? 'finance.total'
+      : 'finance.receipt.total';
+  });
+
+  formattedTotal(): string {
+    return formatFinanceAmount(
+      this.receiptEditor()?.totalText() || '0',
+      this.form.controls.currency.value,
+      this.i18n.dateLocale(),
+    );
+  }
 
   readonly currencyOptions = FINANCE_CURRENCY_OPTIONS;
   readonly categoryOptions = computed<readonly SiteSelectOption[]>(() => [
@@ -120,39 +173,80 @@ export class FinanceTransactionEntryComponent {
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => {
-      const value = this.form.getRawValue();
-      this.draftChanged.emit({ ...value, dateTime: value.dateTime ?? '' });
+      this.changed();
     });
     effect(() => {
       const value = this.initialValue();
       untracked(() => {
         this.form.reset(value, { emitEvent: false });
         this.saveAttempted.set(false);
+        this.detailed.set(!!value.receipt);
+        this.showItems.set(!!value.receipt);
       });
     });
     effect(() => {
-      const saving = this.saving();
+      const saving = this.saving() || this.locked();
+      const detailed = this.detailed();
       untracked(() => {
         if (saving) this.form.disable({ emitEvent: false });
-        else this.form.enable({ emitEvent: false });
+        else {
+          this.form.enable({ emitEvent: false });
+          if (detailed) this.form.controls.amount.disable({ emitEvent: false });
+        }
       });
     });
   }
 
+  switchMode(detailed: boolean): void {
+    if (detailed === this.detailed()) return;
+    this.detailed.set(detailed);
+    if (detailed) this.showItems.set(true);
+    else {
+      const editor = this.receiptEditor();
+      editor?.stopScanning();
+      if (editor?.valid() && !this.locked())
+        this.form.controls.amount.setValue(editor.totalText(), { emitEvent: false });
+    }
+    this.changed();
+  }
+
+  private entry(): FinanceTransactionEntry {
+    const value = this.form.getRawValue();
+    const entry: FinanceTransactionEntry = { ...value, dateTime: value.dateTime ?? '' };
+    if (this.detailed()) {
+      const editor = this.receiptEditor();
+      entry.amount = editor?.totalText() ?? '';
+      entry.receipt = editor?.result().receipt ?? { items: [], discount: '0' };
+    } else if (this.initialValue().receipt) entry.receipt = null;
+    return entry;
+  }
+
+  changed(): void {
+    this.draftChanged.emit(this.entry());
+  }
+
   submit(addAnother = false): void {
-    if (this.saving()) return;
+    if (this.saving() || (this.locked() && !this.detailed() && !this.hasFiles())) return;
     this.saveAttempted.set(true);
     this.form.markAllAsTouched();
     if (
+      !this.locked() &&
       !this.availableCategories().some(
         (category) => category.id === this.form.controls.categoryId.value,
       )
     ) {
       this.form.controls.categoryId.setErrors({ unavailable: true });
     }
-    if (this.form.invalid) return;
-    const value = this.form.getRawValue();
-    const entry = { ...value, dateTime: value.dateTime ?? '' };
+    if (this.form.invalid) {
+      afterNextRender(() => this.fieldFocus.focus(), { injector: this.injector });
+      return;
+    }
+    const editor = this.receiptEditor();
+    if (this.detailed() && !editor?.valid()) {
+      editor?.focusIssue();
+      return;
+    }
+    const entry = this.entry();
     if (addAnother) this.addAnotherSubmitted.emit(entry);
     else this.submitted.emit(entry);
   }

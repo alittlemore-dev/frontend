@@ -1,5 +1,28 @@
 <form class="finance-entry" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-  <div [class.finance-entry-full-width]="!assetPositions()">
+  @if (expense()) {
+    @if (locked()) {
+      <p class="finance-entry-full-width text-body-secondary small m-0">
+        {{ 'finance.receipt.locked' | t }}
+      </p>
+    }
+    @if (canSwitchMode()) {
+      <div>
+        <label [for]="inputId() + '-mode'">{{ 'finance.receipt.type' | t }}</label>
+        <ds-site-select
+          [inputId]="inputId() + '-mode'"
+          [value]="detailed() ? 'detailed' : 'simple'"
+          [options]="modeOptions()"
+          controlSize="small"
+          appearance="default"
+          [required]="false"
+          [invalid]="false"
+          [controlDisabled]="saving()"
+          (valueChange)="switchMode($event === 'detailed')"
+        />
+      </div>
+    }
+  }
+  <div [class.finance-entry-full-width]="!assetPositions() && !canSwitchMode()">
     @if (assetPositions()) {
       <label [for]="inputId() + '-date'"
         >{{ 'finance.transaction.date' | t }}
@@ -7,13 +30,14 @@
       >
       <ds-localized-date-picker
         [inputId]="inputId() + '-date'"
+        appWorkspaceFieldTarget
         formControlName="dateTime"
         controlSize="small"
         [dateLocale]="i18n.dateLocale()"
         [labels]="dateLabels()"
         [required]="true"
         [invalid]="saveAttempted() && form.controls.dateTime.invalid"
-        [controlDisabled]="saving()"
+        [controlDisabled]="saving() || locked()"
         [readonly]="false"
         [min]="min()"
         [max]="max()"
@@ -25,6 +49,7 @@
       >
       <ds-localized-datetime-picker
         [inputId]="inputId() + '-date'"
+        appWorkspaceFieldTarget
         formControlName="dateTime"
         controlSize="small"
         [dateLocale]="i18n.dateLocale()"
@@ -32,13 +57,18 @@
         [required]="true"
         [invalid]="saveAttempted() && form.controls.dateTime.invalid"
         [showValidationErrors]="saveAttempted()"
-        [controlDisabled]="saving()"
+        [controlDisabled]="saving() || locked()"
         [readonly]="false"
         [min]="min()"
         [max]="max()"
       />
     }
   </div>
+  @if (expense() && !detailed() && initialValue().receipt) {
+    <p class="finance-entry-full-width text-warning small m-0">
+      {{ 'finance.receipt.clearing' | t }}
+    </p>
+  }
   @if (!assetPositions()) {
     <div class="finance-entry-category">
       <label [for]="inputId() + '-category'"
@@ -47,32 +77,42 @@
       >
       <ds-site-select
         [inputId]="inputId() + '-category'"
+        appWorkspaceFieldTarget
         formControlName="categoryId"
         [options]="categoryOptions()"
         controlSize="small"
         appearance="default"
         [required]="true"
         [invalid]="saveAttempted() && form.controls.categoryId.invalid"
-        [controlDisabled]="saving()"
+        [controlDisabled]="saving() || locked()"
       />
     </div>
   }
   <div class="finance-entry-amount">
     <div>
       <label [for]="inputId() + '-amount'"
-        >{{ 'finance.transaction.amount' | t }}
-        <span class="required-marker text-danger" aria-hidden="true">*</span></label
-      >
-      <input
-        [id]="inputId() + '-amount'"
-        class="form-control form-control-sm"
-        [class.is-invalid]="saveAttempted() && form.controls.amount.invalid"
-        type="text"
-        inputmode="decimal"
-        formControlName="amount"
-        required
-        [attr.aria-invalid]="saveAttempted() && form.controls.amount.invalid"
-      />
+        >{{ amountLabel() | t }}
+        @if (!detailed() && !locked()) {
+          <span class="required-marker text-danger" aria-hidden="true">*</span>
+        }
+      </label>
+      @if (detailed() && !locked()) {
+        <output class="finance-total fw-semibold" aria-live="off" [id]="inputId() + '-amount'">{{
+          formattedTotal()
+        }}</output>
+      } @else {
+        <input
+          [id]="inputId() + '-amount'"
+          class="form-control form-control-sm"
+          [class.is-invalid]="saveAttempted() && form.controls.amount.invalid"
+          type="text"
+          inputmode="decimal"
+          appWorkspaceFieldTarget
+          formControlName="amount"
+          required
+          [attr.aria-invalid]="saveAttempted() && form.controls.amount.invalid"
+        />
+      }
     </div>
     <div>
       <label [for]="inputId() + '-currency'"
@@ -87,10 +127,23 @@
         appearance="default"
         [required]="true"
         [invalid]="false"
-        [controlDisabled]="saving()"
+        [controlDisabled]="saving() || locked()"
       />
     </div>
   </div>
+  @if (expense() && showItems()) {
+    <fieldset class="finance-entry-full-width" [hidden]="!detailed()" [disabled]="saving()">
+      <app-receipt-editor
+        [entry]="initialValue()"
+        [locked]="locked()"
+        [attempted]="saveAttempted()"
+        [categories]="categories()"
+        [currency]="form.controls.currency.value"
+        [category]="form.controls.categoryId.value"
+        (changed)="changed()"
+      />
+    </fieldset>
+  }
   <div class="finance-entry-description">
     <label [for]="inputId() + '-description'">{{ 'finance.transaction.description' | t }}</label>
     <textarea
@@ -102,12 +155,16 @@
       rows="2"
     ></textarea>
   </div>
+  <ng-content />
   @if (saveAttempted() && form.invalid && !saving()) {
     <p class="finance-entry-error text-danger" role="alert">
       {{ (assetPositions() ? 'finance.assets.invalid' : 'finance.error.entry') | t }}
     </p>
   }
-  <div class="finance-entry-actions">
+  <div class="finance-entry-actions" [class.with-continue]="allowAddAnother()">
+    @if (saveError(); as key) {
+      <p class="finance-entry-error text-danger w-100" role="alert">{{ key | t }}</p>
+    }
     <button
       type="button"
       class="btn btn-sm btn-outline-secondary"
@@ -119,14 +176,18 @@
     @if (allowAddAnother()) {
       <button
         type="button"
-        class="btn btn-sm detail-save"
+        class="btn btn-sm btn-outline-secondary"
         [disabled]="saving()"
         (click)="submit(true)"
       >
         {{ 'finance.transaction.addAnother' | t }}
       </button>
     }
-    <button type="submit" class="btn btn-sm detail-save" [disabled]="saving()">
+    <button
+      type="submit"
+      class="btn btn-sm detail-save"
+      [disabled]="saving() || (locked() && !detailed() && !hasFiles())"
+    >
       {{ (editing() ? 'shared.save' : 'shared.add') | t }}
     </button>
   </div>

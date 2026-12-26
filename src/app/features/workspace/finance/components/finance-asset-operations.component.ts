@@ -1,4 +1,5 @@
-import { DOCUMENT } from '@angular/common';
+import { FinanceFilesComponent } from './finance-files.component';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -59,9 +60,11 @@ interface Operations {
   selector: 'app-finance-asset-operations',
   imports: [
     AssetEditorComponent,
+    FinanceFilesComponent,
     FinanceOperationListComponent,
     FinanceTransactionEntryComponent,
     ModalDialogDirective,
+    NgTemplateOutlet,
     SiteSelectComponent,
     TranslatePipe,
   ],
@@ -87,6 +90,16 @@ export class FinanceAssetOperationsComponent {
   readonly timeZone = input.required<string>();
   readonly includeDeleted = input(false);
   readonly canWriteBudget = input(true);
+  readonly filesRequested = output<string>();
+  readonly documentsChanged = output<void>();
+  readonly uploads = output<{ id: string; files: File[] }>();
+  readonly pending = signal<File[]>([]);
+
+  uploadFiles(id: string): void {
+    if (this.pending().length) this.uploads.emit({ id, files: this.pending() });
+    this.pending.set([]);
+  }
+
   readonly budgetChanged = output<void>();
   readonly today = computed(() =>
     Temporal.Now.zonedDateTimeISO(this.timeZone()).toPlainDate().toString(),
@@ -138,7 +151,17 @@ export class FinanceAssetOperationsComponent {
     computed(() => [this.positionId(), this.kind(), this.draft()]),
     this.editing,
   );
-  readonly dirty = computed(() => this.formState.hasChanges() || !!this.advancedForm()?.dirty());
+  private readonly fileState = this.scope.registerSource(
+    computed(() => this.pending().length),
+    this.editing,
+  );
+  readonly filesOnly = computed(
+    () => !!this.movement() && !!this.pending().length && !this.formState.hasChanges(),
+  );
+  readonly dirty = computed(
+    () =>
+      this.fileState.hasChanges() || this.formState.hasChanges() || !!this.advancedForm()?.dirty(),
+  );
   readonly busy = computed(() => this.saving() || !!this.advancedForm()?.busy());
   private retry?: { key: string; id: string };
   readonly assets = computed(() => new Map(this.data()?.valuation.positions.map((p) => [p.id, p])));
@@ -226,6 +249,7 @@ export class FinanceAssetOperationsComponent {
         caption: row.note,
         ...this.amounts(row),
         deleted: row.deleted,
+        attachmentCount: row.attachmentCount,
         editable: this.canChange(row),
         repeatable: isManualFlow(row.kind) && !this.assets().get(row.positionId)?.archived,
       }));
@@ -522,6 +546,7 @@ export class FinanceAssetOperationsComponent {
     return true;
   }
   close(): void {
+    this.pending.set([]);
     this.editing.set(false);
     this.positionId.set('');
     this.movement.set(null);
@@ -535,6 +560,11 @@ export class FinanceAssetOperationsComponent {
     const movement = this.movement();
     const kind = this.kind();
     if (this.busy() || !this.manual() || !isManualFlow(kind)) return;
+    if (movement && this.filesOnly()) {
+      this.uploadFiles(movement.id);
+      this.close();
+      return;
+    }
     const position = this.position();
     if (
       !position ||
@@ -577,8 +607,9 @@ export class FinanceAssetOperationsComponent {
     this.saving.set(true);
     this.editorError.set('');
     operation.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: (row) => {
         this.saving.set(false);
+        if (this.pending().length) this.uploadFiles(row.id);
         this.saved(!!movement && movementAffectsBudget(movement.kind));
       },
       error: (e) => {

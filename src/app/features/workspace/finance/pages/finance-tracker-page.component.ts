@@ -1,3 +1,12 @@
+import { FinanceAttachmentsComponent } from '../components/finance-attachments.component';
+import { FinanceFilesComponent } from '../components/finance-files.component';
+import {
+  repeatReceipt,
+  calculateReceipt,
+  editLine,
+  moneyInput,
+  sameReceipt,
+} from '../utils/finance-receipt';
 import { NgTemplateOutlet } from '@angular/common';
 import { ModalDialogDirective, SiteSelectComponent } from '@alittlemore.dev/design-system';
 import {
@@ -58,6 +67,7 @@ type FinanceTab = 'overview' | 'transactions' | 'summary' | 'income' | 'expense'
 interface FinanceTransactionRepeat {
   transaction: FinanceTransaction;
   stableCategoryId: string | null;
+  categories: readonly FinanceCategory[];
 }
 
 @Component({
@@ -65,6 +75,8 @@ interface FinanceTransactionRepeat {
   standalone: true,
   imports: [
     FormsModule,
+    FinanceAttachmentsComponent,
+    FinanceFilesComponent,
     NgTemplateOutlet,
     FinanceStatisticsPanelComponent,
     FinanceAssetsPanelComponent,
@@ -130,12 +142,15 @@ export class FinanceTrackerPageComponent implements OnInit {
   );
   readonly empty = signal(false);
   readonly navigationNotice = signal(false);
-  private readonly editorBaseline = signal('');
+  readonly pendingFiles = signal<File[]>([]);
+  private readonly documents = viewChild(FinanceAttachmentsComponent);
+
   readonly transactionDraft = signal<FinanceTransactionEntry | null>(null);
   readonly transactionDirty = computed(
     () =>
       this.transactionEditor() !== null &&
-      JSON.stringify(this.transactionDraft()) !== this.editorBaseline(),
+      (this.pendingFiles().length > 0 ||
+        !this.sameEntry(this.transactionDraft(), this.transactionEditor()?.entry)),
   );
   private discardApproved = false;
   readonly transactions = signal<readonly FinanceTransaction[]>([]);
@@ -189,7 +204,9 @@ export class FinanceTrackerPageComponent implements OnInit {
     return (this.month()?.categories ?? []).filter(
       (category) =>
         category.kind === editor.kind &&
-        (!category.archived || category.id === editor.transaction?.categoryId),
+        (!category.archived ||
+          category.id === editor.transaction?.categoryId ||
+          editor.entry.receipt?.items.some((item) => item.categoryId === category.id)),
     );
   });
   readonly incomeTransactions = computed(() =>
@@ -235,7 +252,7 @@ export class FinanceTrackerPageComponent implements OnInit {
   ngOnInit(): void {
     this.scope.registerSource(
       computed(() => this.dirty()),
-      computed(() => !this.readOnly() || this.canWriteTransactions()),
+      computed(() => !this.readOnly() || this.canWriteTransactions() || !!this.transactionEditor()),
     );
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       const query = this.route.snapshot.queryParams;
@@ -663,6 +680,17 @@ export class FinanceTrackerPageComponent implements OnInit {
     this.openTransactionEditor({ kind, transaction: null, entry: this.blankTransactionEntry() });
   }
 
+  refreshDocuments(): void {
+    if (this.month()) this.loadTransactions();
+    this.assetOperations()?.refresh.update((n) => n + 1);
+  }
+
+  private uploadFiles(id: string): void {
+    if (this.pendingFiles().length)
+      this.documents()?.upload({ kind: 'transaction', id }, this.pendingFiles());
+    this.pendingFiles.set([]);
+  }
+
   private openTransactionEditor(editor: FinanceTransactionEditor): void {
     this.setTransactionEditor(editor);
     this.transactionAdded.set(false);
@@ -673,9 +701,9 @@ export class FinanceTrackerPageComponent implements OnInit {
   }
 
   private setTransactionEditor(editor: FinanceTransactionEditor): void {
+    this.pendingFiles.set([]);
     this.transactionEditor.set(editor);
     this.transactionDraft.set(editor.entry);
-    this.editorBaseline.set(JSON.stringify(editor.entry));
   }
 
   repeatTransaction(transaction: FinanceTransaction): void {
@@ -683,6 +711,7 @@ export class FinanceTrackerPageComponent implements OnInit {
     if (month === null || this.saving() || this.loading()) return;
     const repeat: FinanceTransactionRepeat = {
       transaction,
+      categories: month.categories,
       stableCategoryId:
         month.categories.find((category) => category.id === transaction.categoryId)?.stableId ??
         null,
@@ -702,12 +731,28 @@ export class FinanceTrackerPageComponent implements OnInit {
     const category = this.month()?.categories.find(
       (row) => row.stableId === stableCategoryId && row.kind === transaction.kind && !row.archived,
     );
+    const receipt = transaction.receipt
+      ? repeatReceipt(transaction.receipt, repeat.categories, this.month()?.categories ?? [])
+      : null;
+    const repeatedTotal = receipt
+      ? calculateReceipt(
+          receipt.items.map(editLine),
+          { mode: 'money', discount: receipt.discount },
+          transaction.currency,
+          receipt.taxes,
+        ).total
+      : undefined;
     this.openTransactionEditor({
       kind: transaction.kind,
       transaction: null,
       entry: {
+        ...(receipt ? { receipt } : {}),
         categoryId: category?.id ?? '',
-        amount: decimalForInput(transaction.amount),
+        amount: decimalForInput(
+          repeatedTotal === undefined
+            ? transaction.amount
+            : moneyInput(repeatedTotal, transaction.currency),
+        ),
         currency: transaction.currency,
         dateTime: Temporal.Now.zonedDateTimeISO(this.timeZone())
           .toPlainDateTime()
@@ -715,7 +760,12 @@ export class FinanceTrackerPageComponent implements OnInit {
         description: transaction.description,
       },
     });
-    this.repeatCategoryUnavailable.set(category === undefined);
+    this.repeatCategoryUnavailable.set(
+      category === undefined ||
+        !!transaction.receipt?.items.some(
+          (item, i) => item.categoryId && !receipt?.items[i].categoryId,
+        ),
+    );
   }
 
   openTransactionEdit(transaction: FinanceTransaction): void {
@@ -724,7 +774,8 @@ export class FinanceTrackerPageComponent implements OnInit {
       month === null ||
       transaction.deleted ||
       this.saving() ||
-      !this.canEditTransaction(transaction)
+      transaction.allowsDirectChanges === false ||
+      (!this.canEditTransaction(transaction) && transaction.kind !== 'expense')
     )
       return;
     const local = Temporal.Instant.from(transaction.occurredAt).toZonedDateTimeISO(this.timeZone());
@@ -732,6 +783,7 @@ export class FinanceTrackerPageComponent implements OnInit {
       kind: transaction.kind,
       transaction,
       entry: {
+        ...(transaction.receipt ? { receipt: transaction.receipt } : {}),
         categoryId: transaction.categoryId ?? '',
         amount: decimalForInput(transaction.amount),
         currency: transaction.currency,
@@ -744,6 +796,7 @@ export class FinanceTrackerPageComponent implements OnInit {
   closeTransactionEditor(): void {
     if (this.saving() || (this.transactionDirty() && !this.scope.confirmDiscard())) return;
     this.transactionDialog()?.close();
+    this.pendingFiles.set([]);
     this.transactionEditor.set(null);
   }
 
@@ -764,17 +817,43 @@ export class FinanceTrackerPageComponent implements OnInit {
       this.closeTransactionEditor();
   }
 
+  private sameEntry(
+    entry: FinanceTransactionEntry | null,
+    original?: FinanceTransactionEntry,
+  ): boolean {
+    return (
+      !!entry &&
+      !!original &&
+      entry.categoryId === original.categoryId &&
+      entry.currency === original.currency &&
+      entry.description === original.description &&
+      entry.dateTime === original.dateTime &&
+      decimalForInput(entry.amount) === decimalForInput(original.amount) &&
+      sameReceipt(entry.receipt, original.receipt)
+    );
+  }
+
   private isCurrency(value: string): value is FinanceCurrency {
     return this.currencyOptions.some((option) => option.value === value);
   }
 
   saveTransaction(entry: FinanceTransactionEntry, addAnother = false): void {
-    if (!this.canWriteTransactions()) return;
     const month = this.month();
     const editor = this.transactionEditor();
     if (month === null || editor === null || this.saving()) return;
+    const locked = editor.transaction !== null && !this.canEditTransaction(editor.transaction);
+    if (!this.canWriteTransactions() && !locked) return;
+    const onlyFiles = editor.transaction && this.sameEntry(entry, editor.entry);
+    if ((locked && !entry.receipt) || (onlyFiles && (locked || this.pendingFiles().length))) {
+      if (editor.transaction) {
+        this.uploadFiles(editor.transaction.id);
+        this.transactionDialog()?.close();
+        this.transactionEditor.set(null);
+      }
+      return;
+    }
     this.transactionAdded.set(false);
-    if (!entry.categoryId || !entry.amount.trim()) {
+    if ((!locked && !entry.categoryId) || !entry.amount.trim()) {
       this.errorKey.set('finance.error.entry');
       return;
     }
@@ -797,11 +876,12 @@ export class FinanceTrackerPageComponent implements OnInit {
         return;
       }
       const draft: FinanceTransactionDraft = {
+        ...(entry.receipt !== undefined ? { receipt: entry.receipt } : {}),
         categoryId: entry.categoryId,
         amount: entry.amount.trim().replace(',', '.'),
         currency: entry.currency,
         occurredAt,
-        description: entry.description.trim(),
+        description: locked ? editor.entry.description : entry.description.trim(),
       };
       const editing = editor.transaction;
       const operation = this.readOnly()
@@ -811,11 +891,18 @@ export class FinanceTrackerPageComponent implements OnInit {
         : editing === null
           ? this.service.createTransaction(draft)
           : this.service.updateTransaction(editing.id, editing.version, draft);
-      this.mutateTransaction(operation, () => {
+      this.mutateTransaction(operation, (row) => {
+        if (this.pendingFiles().length) this.uploadFiles(row.id);
         if (addAnother && editing === null) {
           this.setTransactionEditor({
             ...editor,
-            entry: { ...entry, amount: '', description: '' },
+            entry: {
+              categoryId: entry.categoryId,
+              dateTime: entry.dateTime,
+              currency: entry.currency,
+              amount: '',
+              description: '',
+            },
           });
           this.repeatCategoryUnavailable.set(false);
           this.transactionAdded.set(true);
@@ -918,16 +1005,19 @@ export class FinanceTrackerPageComponent implements OnInit {
     });
   }
 
-  private mutateTransaction(operation: Observable<FinanceTransaction>, after?: () => void): void {
-    if (this.saving() || !this.canWriteTransactions()) return;
+  private mutateTransaction(
+    operation: Observable<FinanceTransaction>,
+    after?: (row: FinanceTransaction) => void,
+  ): void {
+    if (this.saving()) return;
     this.initializationSubscription?.unsubscribe();
     this.transactionsSubscription?.unsubscribe();
     this.loading.set(false);
     this.saving.set(true);
     this.errorKey.set(null);
     operation.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        after?.();
+      next: (row) => {
+        after?.(row);
         this.initializationSubscription = (
           this.readOnly()
             ? this.service.historicalMonth(this.selectedPeriod()!)

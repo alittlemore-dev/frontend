@@ -1,4 +1,5 @@
 <section class="finance-page" [attr.aria-busy]="loading() || saving()">
+  <app-finance-attachments #documents (changed)="refreshDocuments()" />
   <header class="finance-heading">
     <div>
       <h1>
@@ -297,6 +298,7 @@
             [readOnly]="!canWriteTransactions()"
             [lateOnly]="readOnly()"
             [editableIds]="editableIds()"
+            (filesRequested)="documents.open('transaction', $event)"
             (creationRequested)="openTransactionCreation(kind)"
             (editRequested)="openTransactionEdit($event)"
             (deletionRequested)="setTransactionDeleted($event, !$event.deleted)"
@@ -307,6 +309,9 @@
         }
         @if (tab() === 'transactions') {
           <app-finance-asset-operations
+            (filesRequested)="documents.open('movement', $event)"
+            (uploads)="documents.upload({ kind: 'movement', id: $event.id }, $event.files)"
+            (documentsChanged)="refreshDocuments()"
             [month]="currentMonth"
             [timeZone]="timeZone()"
             [includeDeleted]="includeDeleted()"
@@ -336,6 +341,9 @@
       >
         <ng-container [ngTemplateOutlet]="operationsToolbar" />
         <app-finance-asset-operations
+          (filesRequested)="documents.open('movement', $event)"
+          (uploads)="documents.upload({ kind: 'movement', id: $event.id }, $event.files)"
+          (documentsChanged)="refreshDocuments()"
           [month]="null"
           [selectedMonth]="period"
           [fallbackCurrency]="currentCurrency()"
@@ -444,9 +452,6 @@
           ×
         </button>
       </div>
-      @if (errorKey(); as key) {
-        <p class="text-danger" role="alert">{{ key | t }}</p>
-      }
       @if (repeatCategoryUnavailable()) {
         <p class="text-body-secondary">{{ 'finance.transaction.repeatCategoryUnavailable' | t }}</p>
       }
@@ -457,6 +462,10 @@
       </div>
       <app-finance-transaction-entry
         inputId="finance-transaction"
+        [saveError]="errorKey()"
+        [expense]="editor.kind === 'expense'"
+        [locked]="!!editor.transaction && !canEditTransaction(editor.transaction)"
+        [hasFiles]="!!pendingFiles().length"
         [initialValue]="editor.entry"
         [categories]="transactionEditorCategories()"
         [min]="earliestTime()"
@@ -469,7 +478,14 @@
         (submitted)="saveTransaction($event)"
         (addAnotherSubmitted)="saveTransaction($event, true)"
         (cancelled)="closeTransactionEditor()"
-      />
+      >
+        <app-finance-files
+          [id]="editor.transaction?.attachmentCount ? (editor.transaction?.id ?? '') : ''"
+          [(pending)]="pendingFiles"
+          [disabled]="saving()"
+          (changed)="refreshDocuments()"
+        />
+      </app-finance-transaction-entry>
     }
   </dialog>
 </section>

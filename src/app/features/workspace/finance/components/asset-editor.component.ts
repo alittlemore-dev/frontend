@@ -116,6 +116,9 @@ export class AssetEditorComponent {
   readonly allowBudget = input(true);
   readonly intent = input.required<AssetEditorSelection>();
   readonly closed = output<void>();
+  readonly movementSaved = output<string>();
+  readonly filesOnly = input(false);
+  readonly uploadOnly = computed(() => this.filesOnly() && !this.dirty());
   readonly saved = output<boolean>();
   readonly reconcileRequested = output<void>();
   readonly selection = signal<AssetEditorSelection | null>(null);
@@ -423,10 +426,11 @@ export class AssetEditorComponent {
             note: row.note,
           }
         : {}),
-      ...selection.initial,
     });
     this.selection.set(selection);
     this.scope.commit();
+    // A draft carried over from the manual form may differ from the saved movement.
+    if (selection.initial) this.draft.update((draft) => ({ ...draft, ...selection.initial }));
     this.message.set('');
     this.sentPayload = '';
     if (selection.mode !== 'movement')
@@ -480,6 +484,12 @@ export class AssetEditorComponent {
     const s = this.selection(),
       d = this.draft();
     if (!s || this.busy()) return;
+    if (s.mode === 'movement' && s.movement && this.uploadOnly()) {
+      this.movementSaved.emit(s.movement.id);
+      this.discard();
+      this.closed.emit();
+      return;
+    }
     let operation: Observable<unknown>;
     if (s.mode === 'location') {
       if (!d.name.trim()) return this.invalid();
@@ -555,7 +565,15 @@ export class AssetEditorComponent {
     this.busy.set(true);
     this.message.set('');
     operation.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: (result) => {
+        if (
+          s.mode === 'movement' &&
+          result &&
+          typeof result === 'object' &&
+          'id' in result &&
+          typeof result.id === 'string'
+        )
+          this.movementSaved.emit(result.id);
         this.busy.set(false);
         this.discard();
         this.saved.emit(

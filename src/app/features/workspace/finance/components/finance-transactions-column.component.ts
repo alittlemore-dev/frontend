@@ -65,7 +65,18 @@ export class FinanceTransactionsColumnComponent {
         ': ' +
         transaction.authorLabel +
         ' · ' +
-        this.i18n.translate('finance.transaction.source.' + transaction.source),
+        this.i18n.translate('finance.transaction.source.' + transaction.source) +
+        (transaction.receipt
+          ? ' · ' +
+            this.i18n.translate('finance.receipt.items') +
+            ' ' +
+            transaction.receipt.items.length
+          : ''),
+      attachmentCount: transaction.attachmentCount,
+      details:
+        transaction.kind === 'expense' &&
+        transaction.allowsDirectChanges !== false &&
+        !transaction.deleted,
       linked: transaction.allowsDirectChanges === false,
       editable: this.editable(transaction),
       repeatable: true,
@@ -107,6 +118,7 @@ export class FinanceTransactionsColumnComponent {
   readonly creationRequested = output<void>();
   readonly editRequested = output<FinanceTransaction>();
   readonly deletionRequested = output<FinanceTransaction>();
+  readonly filesRequested = output<string>();
   readonly historyRequested = output<FinanceTransaction>();
   readonly historyClosed = output<void>();
   readonly repetitionRequested = output<FinanceTransaction>();

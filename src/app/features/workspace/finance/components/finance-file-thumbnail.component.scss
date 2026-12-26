@@ -1,0 +1,56 @@
+:host {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 6.25rem;
+  height: 5rem;
+  overflow: hidden;
+  border: 1px solid var(--border-color-soft);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.sheet {
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.line {
+  display: flex;
+  border-bottom: 1px solid var(--border-color-soft);
+
+  &:first-child {
+    background: color-mix(in srgb, var(--link-color) 15%, var(--bs-body-bg));
+    font-weight: 600;
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 0.1875rem;
+    line-height: 1.1875rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  span + span {
+    border-left: 1px solid var(--border-color-soft);
+  }
+}

@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AccountSettingsService } from '../../../../core/auth/account-settings.service';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -186,6 +186,7 @@ describe('Finance month navigation', () => {
       .click();
     harness.detectChanges();
     expect(page.includeDeleted()).toBe(true);
+    page.refreshDocuments();
     expect(service.historicalTransactions).not.toHaveBeenCalled();
   });
 
@@ -272,7 +273,17 @@ describe('Finance month navigation', () => {
       1,
     );
     page.openTransactionEdit(TRANSACTION);
-    expect(dialog.open).toBe(false);
+    harness.detectChanges();
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector<HTMLInputElement>('#finance-transaction-amount')?.disabled).toBe(
+      true,
+    );
+    expect(
+      dialog.querySelector<HTMLTextAreaElement>('#finance-transaction-description')?.disabled,
+    ).toBe(true);
+    expect(dialog.querySelector<HTMLButtonElement>('[type=submit]')?.disabled).toBe(true);
+    page.closeTransactionEditor();
+    expect(service.updateTransaction).not.toHaveBeenCalled();
     page.setTransactionDeleted(TRANSACTION, true);
     expect(service.deleteTransaction).not.toHaveBeenCalled();
     page.openTransactionCreation('expense');
@@ -293,6 +304,53 @@ describe('Finance month navigation', () => {
     harness.detectChanges();
     expect(harness.routeNativeElement!.querySelector('.finance-add-transaction')).toBeNull();
     page.openTransactionCreation('income');
+    expect(dialog.open).toBe(false);
+  });
+
+  it('attaches a file to an unchanged historical receipt without sending an update', async () => {
+    const purchase = {
+      ...TRANSACTION,
+      receipt: {
+        items: [
+          {
+            name: 'Tea',
+            barcode: '',
+            unit: 'pc',
+            unitPrice: '5.00',
+            quantity: '2',
+            amount: '10.00',
+            discount: '0.00',
+            categoryId: '',
+          },
+        ],
+        discount: '0.00',
+      },
+    };
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl(
+      '/finance?year=2025&month=12',
+      FinanceTrackerPageComponent,
+    );
+    const dialog = harness.routeNativeElement!.querySelector<HTMLDialogElement>(
+      'dialog[aria-labelledby="finance-transaction-title"]',
+    )!;
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    dialog.close = () => dialog.removeAttribute('open');
+    page.openTransactionEdit(purchase);
+    harness.detectChanges();
+    page.pendingFiles.set([new File(['tea,10'], 'tea.csv')]);
+    harness.detectChanges();
+    dialog
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    harness.detectChanges();
+    expect(service.updateTransaction).not.toHaveBeenCalled();
+    const upload = TestBed.inject(HttpTestingController).expectOne(
+      (req) =>
+        req.method === 'POST' && req.url.endsWith('/finance/attachments/transaction/transaction'),
+    );
+    expect(upload.request.body.get('file').name).toBe('tea.csv');
+    upload.flush({ id: 'file' });
     expect(dialog.open).toBe(false);
   });
 

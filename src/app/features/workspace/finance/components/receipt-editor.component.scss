@@ -1,0 +1,121 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.receipt {
+  display: grid;
+  gap: 0.85rem;
+  font-size: 0.85rem;
+}
+label {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+}
+.position-row {
+  border-top: 1px solid var(--border-color-soft);
+  padding-top: 0.7rem;
+  min-width: 0;
+}
+.position-basic,
+.extra,
+.offer {
+  display: grid;
+  align-items: end;
+  gap: 0.6rem;
+  grid-template-columns: minmax(0, 2fr) minmax(5rem, 1fr) auto;
+}
+.extra {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);
+  margin-top: 0.65rem;
+}
+.offer {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.totals {
+  cursor: default;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  strong {
+    font-size: 1.04rem;
+  }
+}
+.btn-link {
+  color: color-mix(in srgb, var(--link-color) 65%, var(--bs-body-color));
+  min-height: 1.75rem;
+  font-size: 0.85rem;
+}
+input[aria-invalid='true'] {
+  border-color: var(--bs-danger);
+  &:focus {
+    box-shadow: 0 0 0 0.25rem rgba(var(--bs-danger-rgb), 0.25);
+  }
+}
+.invalid-row {
+  border-top-color: var(--bs-danger);
+}
+.list-group-item {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+@media (width < 720px) {
+  .extra {
+    grid-template-columns: minmax(0, 1fr) minmax(8.75rem, 1.25fr);
+  }
+}
+@media (width < 420px) {
+  .offer {
+    grid-template-columns: minmax(0, 1fr) minmax(10.75rem, 1.5fr);
+  }
+}
+@media (width < 360px) {
+  .offer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (width < 576px) {
+  .position-basic {
+    gap: 0.35rem;
+    grid-template-columns: minmax(0, 1.5fr) minmax(5rem, 1fr) auto;
+  }
+}
+
+.tax {
+  display: grid;
+  gap: 0.45rem 0.6rem;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  align-items: end;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border-color-soft);
+}
+.tax-result {
+  grid-column: 1 / -1;
+  text-align: end;
+  color: var(--bs-secondary-color);
+  strong {
+    color: var(--bs-body-color);
+  }
+}
+@media (width < 720px) {
+  .tax {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .tax-name {
+    grid-column: 1 / 3;
+  }
+  .tax-remove {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .tax-position {
+    grid-column: 1 / -1;
+  }
+  .tax > :nth-child(3) {
+    grid-column: 2 / -1;
+  }
+}

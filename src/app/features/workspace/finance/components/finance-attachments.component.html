@@ -1,0 +1,58 @@
+@for (job of jobs(); track job) {
+  <div
+    class="upload alert d-flex gap-2 flex-wrap align-items-center"
+    [class.alert-warning]="job.error"
+    [class.alert-secondary]="!job.error"
+    role="status"
+  >
+    <span
+      >{{ 'finance.files.saved' | t }} {{ job.file.name }} ·
+      {{ job.error || 'finance.files.uploading' | t }}</span
+    >
+    @if (job.error) {
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="send(job)">
+        {{ 'finance.files.retry' | t }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm ms-auto"
+        [attr.aria-label]="'shared.close' | t"
+        (click)="dismiss(job)"
+      >
+        ×
+      </button>
+    }
+  </div>
+}
+<dialog
+  dsModalDialog
+  [dismissible]="!pending().length"
+  (cancel)="$event.preventDefault(); close()"
+  (dismissed)="target.set(null)"
+  aria-labelledby="finance-files-title"
+>
+  @if (target(); as current) {
+    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+      <h2 class="fs-5 m-0" id="finance-files-title">{{ 'finance.files.title' | t }}</h2>
+      <button
+        type="button"
+        class="btn btn-sm"
+        [attr.aria-label]="'shared.close' | t"
+        (click)="close()"
+      >
+        ×
+      </button>
+    </div>
+    <app-finance-files
+      [kind]="current.kind"
+      [id]="current.id"
+      [(pending)]="pending"
+      (changed)="changed.emit()"
+    />
+    @if (pending().length) {
+      <button class="btn btn-sm btn-outline-secondary mt-3" type="button" (click)="close(true)">
+        {{ 'finance.files.upload' | t }}
+      </button>
+    }
+  }
+</dialog>

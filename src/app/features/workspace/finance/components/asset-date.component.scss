@@ -1,0 +1,5 @@
+@use 'finance-entry';
+
+:host(.finance-entry-date) label {
+  @include finance-entry.label;
+}

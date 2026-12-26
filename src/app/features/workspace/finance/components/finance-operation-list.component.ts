@@ -14,6 +14,8 @@ export interface FinanceOperationRow<T> {
   secondaryAmount?: string;
   deleted: boolean;
   editable: boolean;
+  details?: boolean;
+  attachmentCount?: number;
   linked?: boolean;
   repeatable?: boolean;
 }
@@ -45,6 +47,7 @@ export class FinanceOperationListComponent<T> {
   readonly creationRequested = output<void>();
   readonly editRequested = output<T>();
   readonly deletionRequested = output<T>();
+  readonly filesRequested = output<string>();
   readonly historyRequested = output<T>();
   readonly historyClosed = output<void>();
   readonly repetitionRequested = output<T>();

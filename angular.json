@@ -64,6 +64,11 @@
             },
             "assets": [
               {
+                "glob": "pdf.worker.min.mjs",
+                "input": "node_modules/pdfjs-dist/build",
+                "output": "/assets/pdf"
+              },
+              {
                 "glob": "theme-preload.js",
                 "input": "node_modules/@alittlemore.dev/design-system",
                 "output": "/assets/design-system"

@@ -1,3 +1,5 @@
+import type { Receipt } from './finance-receipt.model';
+
 export type FinanceCurrency = 'AMD' | 'RUB' | 'USD' | 'EUR';
 export type FinanceKind = 'income' | 'expense';
 
@@ -9,6 +11,7 @@ export const FINANCE_CURRENCY_SYMBOLS: Record<FinanceCurrency, string> = {
 };
 
 export interface FinanceTransactionEntry {
+  receipt?: Receipt | null;
   categoryId: string;
   amount: string;
   currency: FinanceCurrency;
@@ -54,6 +57,8 @@ export interface FinanceMonth {
 }
 
 export interface FinanceTransaction {
+  receipt?: Receipt | null;
+  attachmentCount?: number;
   allowsDirectChanges: boolean;
   createdAt: string;
   source: 'web' | 'telegram';
@@ -74,6 +79,7 @@ export interface FinanceTransaction {
 }
 
 export interface FinanceTransactionDraft {
+  receipt?: Receipt | null;
   categoryId: string;
   amount: string;
   currency: FinanceCurrency;

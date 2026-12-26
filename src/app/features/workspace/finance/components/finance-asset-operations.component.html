@@ -16,6 +16,7 @@
   (creationRequested)="edit()"
   (editRequested)="edit($event)"
   (repetitionRequested)="edit($event, true)"
+  (filesRequested)="filesRequested.emit($event)"
   (historyRequested)="showHistory($event)"
   (historyClosed)="closeHistory()"
   (deletionRequested)="toggle($event)"
@@ -64,12 +65,14 @@
         <span class="text-body-secondary fw-medium">· {{ 'finance.assets.tab' | t }}</span>
       </h2>
       <button
-        class="btn-close"
+        class="btn btn-sm text-body-secondary"
         type="button"
         [attr.aria-label]="'shared.close' | t"
         [disabled]="busy()"
         (click)="leave()"
-      ></button>
+      >
+        ×
+      </button>
     </div>
   }
   @if (editing()) {
@@ -112,12 +115,19 @@
       }
     </div>
   }
-  @if (editorError()) {
-    <p class="text-danger" role="alert">{{ editorError() | t }}</p>
-  }
+  <ng-template #movementFiles>
+    <app-finance-files
+      kind="movement"
+      [id]="movement()?.attachmentCount ? (movement()?.id ?? '') : ''"
+      [(pending)]="pending"
+      [disabled]="busy()"
+      (changed)="documentsChanged.emit()"
+    />
+  </ng-template>
   @if (manual(); as manualEdit) {
     <app-finance-transaction-entry
       inputId="asset-operation"
+      [saveError]="editorError()"
       [assetPositions]="choices()"
       [initialValue]="manualEdit"
       [min]="start()"
@@ -128,21 +138,29 @@
       (draftChanged)="draft.set($event)"
       (submitted)="save($event)"
       (cancelled)="leave()"
-    />
+    >
+      <ng-container [ngTemplateOutlet]="movementFiles" />
+    </app-finance-transaction-entry>
   } @else if (advanced(); as selection) {
     @if (data(); as portfolio) {
       <app-asset-editor
         [intent]="selection"
+        [filesOnly]="filesOnly()"
         [month]="month()"
         [selectedMonth]="start()"
         [today]="today()"
         [allowBudget]="budgetAvailable()"
         [locations]="portfolio.locations"
         [valuation]="portfolio.valuation"
+        (movementSaved)="uploadFiles($event)"
         (saved)="saved($event)"
         (reconcileRequested)="chooseKind('reconcile')"
         (closed)="leave()"
-      />
+      >
+        <ng-container [ngTemplateOutlet]="movementFiles" />
+      </app-asset-editor>
     }
+  } @else if (editing()) {
+    <ng-container [ngTemplateOutlet]="movementFiles" />
   }
 </dialog>

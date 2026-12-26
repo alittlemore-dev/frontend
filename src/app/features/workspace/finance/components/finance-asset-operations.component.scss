@@ -1,3 +1,5 @@
+@use 'finance-entry';
+
 :host {
   display: block;
   min-width: 0;
@@ -20,9 +22,5 @@
   font-weight: 500;
 }
 .asset-flow-kind label {
-  color: var(--bs-secondary-color);
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 400;
-  margin-bottom: 0.35rem;
+  @include finance-entry.label;
 }

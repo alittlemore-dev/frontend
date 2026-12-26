@@ -1,0 +1,454 @@
+<section [formGroup]="form" class="receipt" aria-labelledby="receipt-heading">
+  <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+    <h3 id="receipt-heading" class="fs-6 m-0">
+      {{ 'finance.receipt.items' | t }} · {{ lines.length }}
+    </h3>
+    <button
+      class="btn btn-sm btn-link p-0"
+      type="button"
+      [attr.aria-pressed]="split()"
+      (click)="toggleSplit()"
+    >
+      {{ (split() ? 'finance.receipt.combine' : 'finance.receipt.split') | t }}
+    </button>
+  </div>
+  @for (line of lines.controls; track line; let i = $index) {
+    @let row = result().lines[i];
+    @let uid = 'item-' + i;
+    @let issue = attempted() ? row.invalidField : null;
+    <div class="position-row" [formGroup]="line" [class.invalid-row]="attempted() && !row.valid">
+      <div class="position-basic">
+        <div>
+          <label [for]="uid + '-name'"
+            >{{ 'finance.receipt.name' | t }} {{ i + 1 }}
+            <span class="required-marker text-danger" aria-hidden="true">*</span></label
+          >
+          <input
+            class="form-control form-control-sm"
+            [id]="uid + '-name'"
+            #itemName
+            autocomplete="off"
+            appWorkspaceFieldTarget
+            [attr.aria-invalid]="issue === 'name'"
+            [attr.aria-describedby]="issue === 'name' ? uid + '-error' : null"
+            formControlName="name"
+            maxlength="255"
+            required
+            (input)="search(line)"
+            (keydown.escape)="
+              searching() === line && suggestions().length && $event.preventDefault(); clearSearch()
+            "
+          />
+        </div>
+        <div>
+          <label [for]="uid + '-amount'"
+            >{{ 'finance.transaction.amount' | t }}
+            @if (!line.controls.unitPrice.value) {
+              <span class="required-marker text-danger" aria-hidden="true">*</span>
+            }
+          </label>
+          <input
+            class="form-control form-control-sm"
+            [id]="uid + '-amount'"
+            inputmode="decimal"
+            appWorkspaceFieldTarget
+            [attr.aria-invalid]="issue === 'amount'"
+            [attr.aria-describedby]="issue === 'amount' ? uid + '-error' : null"
+            formControlName="amount"
+            [required]="!line.controls.unitPrice.value"
+            [placeholder]="line.controls.amount.value ? '' : amountHint(row.item.amount)"
+            (input)="updatePrice(line, 'amount')"
+          />
+        </div>
+        <button
+          type="button"
+          class="btn btn-sm text-body-secondary px-2"
+          [attr.aria-label]="('finance.receipt.remove' | t) + ' ' + (i + 1)"
+          (click)="remove(i)"
+        >
+          ×
+        </button>
+      </div>
+      @if (searching() === line) {
+        @if (searchMessage()) {
+          <small role="status" class="text-body-secondary">{{ searchMessage() | t }}</small>
+        }
+        @if (suggestions().length) {
+          <div class="list-group mt-1">
+            @for (product of suggestions(); track $index) {
+              <button
+                class="list-group-item list-group-item-action d-flex justify-content-between gap-2"
+                type="button"
+                (click)="pick(line, product)"
+              >
+                <span
+                  >{{ product.name }}
+                  <small class="text-body-secondary">{{ product.barcode }}</small></span
+                ><span>{{ suggestionPrice(product) }}</span>
+              </button>
+            }
+            <button
+              type="button"
+              class="list-group-item list-group-item-action text-body-secondary"
+              (click)="clearSearch()"
+            >
+              {{ 'shared.close' | t }}
+            </button>
+          </div>
+        }
+      }
+      @if (selected.get(line); as last) {
+        @if (last.name === line.controls.name.value && last.unitPrice) {
+          <small class="text-body-secondary"
+            >{{ 'finance.receipt.last' | t }} {{ suggestionPrice(last) }}</small
+          >
+        }
+      }
+      @if (split()) {
+        <label [for]="uid + '-category'" class="mt-2">{{ 'finance.category.name' | t }}</label>
+        <ds-site-select
+          [inputId]="uid + '-category'"
+          formControlName="categoryId"
+          [options]="itemOptions()"
+          controlSize="small"
+          appearance="default"
+          [invalid]="false"
+          [required]="false"
+          [controlDisabled]="false"
+        />
+      }
+      <div class="d-flex flex-wrap align-items-center mt-2 gap-2 gap-sm-3">
+        <button
+          type="button"
+          class="btn btn-sm btn-link p-0"
+          [attr.aria-expanded]="expanded.has(line)"
+          (click)="toggleDetails(line)"
+        >
+          {{ 'finance.receipt.more' | t }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-link p-0 d-flex align-items-center gap-1"
+          (click)="toggleScanner(line)"
+          [attr.aria-expanded]="scanning() === line && !photo()"
+        >
+          <svg
+            width="17"
+            height="15"
+            viewBox="0 0 20 16"
+            fill="none"
+            stroke="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M1 5V1h4M15 1h4v4M1 11v4h4m10 0h4v-4M4 4v8m3-8v8m1-8v8m3-8v8m3-8v8m2-8v8" />
+          </svg>
+          {{ 'finance.receipt.scan' | t }}
+        </button>
+        <input
+          hidden
+          #barcodePhoto
+          type="file"
+          accept="image/*"
+          (change)="readPhoto(line, barcodePhoto)"
+        />
+        <button
+          type="button"
+          class="btn btn-sm btn-link p-0 d-flex align-items-center gap-1"
+          (click)="stopScanning(); barcodePhoto.click()"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <rect x="2" y="3" width="16" height="14" rx="2" />
+            <circle cx="7" cy="7.5" r="1.5" />
+            <path d="m3 15 4-4 2 2 4-5 5 6" /></svg
+          >{{ 'finance.receipt.photo' | t }}
+        </button>
+        @if (lineTotalLabel(i); as label) {
+          <span class="ms-auto"
+            >{{ label | t }} <strong>{{ format(result().paid[i]) }}</strong></span
+          >
+        }
+      </div>
+      @if (scanning() === line) {
+        <app-barcode-scanner
+          [image]="photo()"
+          (found)="scan(line, $event)"
+          (cancelled)="stopScanning()"
+        />
+      }
+      @if (recognized()?.line === line && recognized()?.code === line.controls.barcode.value) {
+        <div class="mt-1 text-success-emphasis text-break" role="status">
+          {{ 'finance.receipt.recognized' | t }} <strong>{{ recognized()?.code }}</strong>
+        </div>
+      }
+      <div [hidden]="!expanded.has(line)">
+        <div class="extra">
+          <div>
+            <label [for]="uid + '-qty'"
+              >{{ 'finance.receipt.quantity' | t }}
+              @if (line.controls.unit.value || line.controls.unitPrice.value) {
+                <span class="required-marker text-danger" aria-hidden="true">*</span>
+              }
+            </label>
+            <input
+              [id]="uid + '-qty'"
+              class="form-control form-control-sm"
+              appWorkspaceFieldTarget
+              [attr.aria-invalid]="issue === 'quantity'"
+              [attr.aria-describedby]="issue === 'quantity' ? uid + '-error' : null"
+              formControlName="quantity"
+              [required]="!!line.controls.unit.value || !!line.controls.unitPrice.value"
+              inputmode="decimal"
+            />
+          </div>
+          <div>
+            <label [for]="uid + '-unit'">{{ 'finance.receipt.unit' | t }}</label>
+            <ds-site-select
+              [inputId]="uid + '-unit'"
+              formControlName="unit"
+              [options]="units()"
+              controlSize="small"
+              appearance="default"
+              [invalid]="false"
+              [required]="false"
+              [controlDisabled]="false"
+            />
+          </div>
+          <div>
+            <label [for]="uid + '-price'">{{ 'finance.receipt.price' | t }}</label>
+            <input
+              [id]="uid + '-price'"
+              class="form-control form-control-sm"
+              appWorkspaceFieldTarget
+              [attr.aria-invalid]="issue === 'unitPrice'"
+              [attr.aria-describedby]="issue === 'unitPrice' ? uid + '-error' : null"
+              formControlName="unitPrice"
+              inputmode="decimal"
+              [placeholder]="line.controls.unitPrice.value ? '' : amountHint(row.price)"
+              (input)="updatePrice(line, 'unitPrice')"
+            />
+          </div>
+          <div>
+            <label [for]="uid + '-code'">{{ 'finance.receipt.barcode' | t }}</label>
+            <input
+              [id]="uid + '-code'"
+              autocomplete="off"
+              class="form-control form-control-sm"
+              formControlName="barcode"
+              maxlength="128"
+              (input)="search(line, true)"
+            />
+          </div>
+        </div>
+        <label class="mt-2" [for]="uid + '-discount'">{{ 'finance.receipt.discount' | t }}</label>
+        <div class="offer">
+          <input
+            [id]="uid + '-discount'"
+            inputmode="decimal"
+            appWorkspaceFieldTarget
+            [attr.aria-invalid]="issue === 'discount'"
+            [attr.aria-describedby]="issue === 'discount' ? uid + '-error' : null"
+            formControlName="discount"
+            class="form-control form-control-sm"
+          />
+          <ds-site-select
+            [inputId]="uid + '-discount-type'"
+            [attr.aria-label]="'finance.receipt.discountType' | t"
+            formControlName="mode"
+            [options]="reductions()"
+            controlSize="small"
+            appearance="default"
+            [invalid]="false"
+            [required]="true"
+            [controlDisabled]="false"
+          />
+        </div>
+      </div>
+      @if (issue) {
+        <p class="m-0 mt-2 text-danger" role="alert" [id]="uid + '-error'">
+          {{ 'finance.receipt.name' | t }} {{ i + 1 }} · {{ 'finance.receipt.issue.' + issue | t }}
+        </p>
+      }
+    </div>
+  }
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <button
+      class="btn btn-outline-secondary btn-sm"
+      type="button"
+      [disabled]="lines.length >= 500"
+      (click)="add()"
+    >
+      + {{ 'finance.receipt.add' | t }}
+    </button>
+    <button
+      class="btn btn-sm btn-link p-0"
+      type="button"
+      (click)="addTax()"
+      [disabled]="taxes.length >= taxLimit"
+    >
+      + {{ 'finance.receipt.tax.add' | t }}
+    </button>
+    <button
+      class="btn btn-sm btn-link p-0"
+      type="button"
+      (click)="offerOpen.set(!offerOpen())"
+      [attr.aria-expanded]="offerOpen()"
+    >
+      {{ 'finance.receipt.wholeDiscount' | t }}
+    </button>
+  </div>
+  <div [hidden]="!offerOpen()">
+    <label for="whole-discount">{{ 'finance.receipt.wholeDiscount' | t }}</label>
+    <div class="offer">
+      <input
+        id="whole-discount"
+        appWorkspaceFieldTarget
+        [attr.aria-invalid]="!result().validDiscount"
+        class="form-control form-control-sm"
+        formControlName="discount"
+        inputmode="decimal"
+      />
+      <ds-site-select
+        inputId="whole-discount-type"
+        [attr.aria-label]="'finance.receipt.discountType' | t"
+        formControlName="mode"
+        [options]="reductions()"
+        controlSize="small"
+        appearance="default"
+        [invalid]="false"
+        [required]="true"
+        [controlDisabled]="false"
+      />
+    </div>
+  </div>
+  @if (!result().validDiscount) {
+    <div role="alert" class="text-danger">{{ 'finance.receipt.invalidDiscount' | t }}</div>
+  }
+  @if (taxes.length) {
+    <div class="border-top pt-2 d-flex justify-content-between gap-2 flex-wrap">
+      <span>{{
+        (result().savings ? 'finance.receipt.tax.base' : 'finance.receipt.total') | t
+      }}</span><strong>{{ format(result().base) }}</strong>
+    </div>
+    @for (group of taxes.controls; track group; let i = $index) {
+      @let uid = 'tax-' + i;
+      @let calculated = result().tax;
+      <div class="tax" [formGroup]="group">
+        <div class="tax-name">
+          <label [for]="uid + '-name'">{{ 'finance.receipt.tax.name' | t }} {{ i + 1 }}</label>
+          <input
+            #taxName
+            class="form-control form-control-sm"
+            formControlName="name"
+            [id]="uid + '-name'"
+            maxlength="80"
+            [placeholder]="'finance.receipt.tax.example' | t"
+          />
+        </div>
+        <div>
+          <label [for]="uid + '-value'"
+            >{{
+              (group.controls.mode.value === 'percent'
+                ? 'finance.receipt.tax.rate'
+                : 'finance.transaction.amount'
+              ) | t
+            }}
+            <span class="required-marker text-danger" aria-hidden="true">*</span></label
+          >
+          <input
+            class="form-control form-control-sm"
+            [class.is-invalid]="attempted() && !calculated.rows[i].valid"
+            [attr.aria-invalid]="attempted() && !calculated.rows[i].valid"
+            required
+            inputmode="decimal"
+            appWorkspaceFieldTarget
+            formControlName="value"
+            [id]="uid + '-value'"
+          />
+        </div>
+        <div>
+          <label [for]="uid + '-mode'">{{ 'finance.receipt.tax.method' | t }}</label>
+          <ds-site-select
+            [inputId]="uid + '-mode'"
+            formControlName="mode"
+            [options]="taxModes()"
+            controlSize="small"
+            appearance="default"
+            [invalid]="false"
+            [required]="true"
+            [controlDisabled]="false"
+          />
+        </div>
+        <div class="tax-position">
+          <label [for]="uid + '-position'">{{ 'finance.receipt.tax.position' | t }}</label>
+          <ds-site-select
+            [inputId]="uid + '-position'"
+            [value]="group.controls.included.value ? 'included' : 'added'"
+            (valueChange)="group.controls.included.setValue($event === 'included')"
+            [options]="taxPositions()"
+            controlSize="small"
+            appearance="default"
+            [invalid]="false"
+            [required]="true"
+            [controlDisabled]="false"
+          />
+        </div>
+        <button
+          class="btn btn-sm text-body-secondary tax-remove"
+          type="button"
+          [attr.aria-label]="('finance.receipt.tax.remove' | t) + ' ' + (i + 1)"
+          (click)="taxes.removeAt(i)"
+        >
+          ×
+        </button>
+        @if (calculated.rows[i].valid) {
+          <span class="tax-result"
+            >{{
+              (group.controls.included.value
+                ? 'finance.receipt.tax.included'
+                : 'finance.receipt.tax.added'
+              ) | t
+            }}
+            <strong>{{ format(calculated.amounts[i]) }}</strong></span
+          >
+        }
+      </div>
+    }
+    @if (!result().tax.valid && (attempted() || result().tax.included > result().base)) {
+      <div #summaryIssue tabindex="-1" class="text-danger" role="alert">
+        {{
+          (result().tax.included > result().base
+            ? 'finance.receipt.tax.excess'
+            : 'finance.receipt.tax.invalid'
+          ) | t
+        }}
+      </div>
+    }
+  }
+  <div class="totals" aria-live="polite">
+    @if (result().savings) {
+      <span class="text-body-secondary"
+        >{{ 'finance.receipt.saved' | t }} {{ format(result().savings) }}</span
+      >
+    }
+    <strong>{{ 'finance.total' | t }} {{ format(result().total) }}</strong>
+  </div>
+  @if (attempted() && result().invalidTotal) {
+    <p #summaryIssue tabindex="-1" class="m-0 text-danger" role="alert">
+      {{ 'finance.receipt.invalidTotal' | t }}
+    </p>
+  }
+  @for (diff of differences(); track $index) {
+    <div #summaryIssue tabindex="-1" class="text-danger">
+      {{ diff.name }} · {{ (diff.over ? 'finance.receipt.over' : 'finance.receipt.remaining') | t }}
+      {{ diff.amount }}
+    </div>
+  }
+</section>

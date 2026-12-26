@@ -103,6 +103,7 @@ export interface AssetRevision extends AssetMovementDraft {
   source: 'web' | 'pat';
 }
 export interface AssetMovement extends AssetRevision {
+  attachmentCount?: number;
   createdAt?: string;
   id: string;
   requestId: string;

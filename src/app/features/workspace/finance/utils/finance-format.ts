@@ -1,3 +1,5 @@
+/// <reference lib="es2023.intl" />
+
 import { FINANCE_CURRENCY_SYMBOLS, FinanceCurrency } from '../models/finance.model';
 
 export function formatFinanceAmount(
@@ -9,7 +11,7 @@ export function formatFinanceAmount(
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: precision,
     maximumFractionDigits: precision,
-  }).format(Number(amount));
+  }).format(amount as number | Intl.StringNumericLiteral);
 }
 
 export function formatFinanceMoney(
@@ -22,7 +24,7 @@ export function formatFinanceMoney(
     currency,
     maximumFractionDigits: currency === 'AMD' ? 0 : 2,
   })
-    .formatToParts(Number(amount))
+    .formatToParts(amount as number | Intl.StringNumericLiteral)
     .map((part) => (part.type === 'currency' ? FINANCE_CURRENCY_SYMBOLS[currency] : part.value))
     .join('');
 }

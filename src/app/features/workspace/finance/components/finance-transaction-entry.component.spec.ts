@@ -1,3 +1,6 @@
+import { chooseSiteSelectOption } from '@alittlemore.dev/design-system/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideI18nTesting } from '../../../../testing/i18n-testing';
 import { FinanceTransactionEntryComponent } from './finance-transaction-entry.component';
@@ -8,7 +11,11 @@ describe('FinanceTransactionEntryComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FinanceTransactionEntryComponent],
-      providers: [provideI18nTesting()],
+      providers: [
+        provideI18nTesting({ 'finance.receipt.total': 'Items subtotal', 'finance.total': 'Total' }),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(FinanceTransactionEntryComponent);
     fixture.componentRef.setInput('inputId', 'entry');
@@ -28,6 +35,18 @@ describe('FinanceTransactionEntryComponent', () => {
   });
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it('does not offer retained archived line categories as a new parent', () => {
+    fixture.componentRef.setInput('categories', [
+      { id: 'food', name: 'Food' },
+      { id: 'old', name: 'Old', archived: true },
+    ]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.categoryOptions().map((option) => option.value)).toEqual([
+      '',
+      'food',
+    ]);
+  });
 
   it('waits for a save attempt before showing errors while editing', () => {
     const amount = fixture.nativeElement.querySelector('#entry-amount') as HTMLInputElement;
@@ -196,5 +215,128 @@ describe('FinanceTransactionEntryComponent', () => {
     fixture.componentRef.setInput('timeZone', browserZone);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="date-picker-now"]')).not.toBeNull();
+  });
+
+  it('keeps closed month fields fixed and requires each category total to match', () => {
+    const entry = fixture.componentInstance;
+    fixture.componentRef.setInput('initialValue', {
+      ...entry.initialValue(),
+      amount: '90',
+      categoryId: 'food',
+    });
+    fixture.componentRef.setInput('expense', true);
+    fixture.componentRef.setInput('locked', true);
+    fixture.componentRef.setInput('categories', [
+      { id: 'food', name: 'Food' },
+      { id: 'other', name: 'Other' },
+    ]);
+    fixture.detectChanges();
+    const submit = jest.fn();
+    entry.submitted.subscribe(submit);
+    const root = fixture.nativeElement as HTMLElement;
+    chooseSiteSelectOption(fixture, '#entry-mode', 'detailed');
+    fixture.detectChanges();
+    expect(root.querySelector<HTMLInputElement>('#entry-amount')!.disabled).toBe(true);
+    const editor = entry.receiptEditor()!;
+    const row = editor.lines.at(0);
+    row.patchValue({ name: 'Tea', amount: '99' });
+    entry.submit();
+    expect(submit).not.toHaveBeenCalled();
+    editor.toggleSplit();
+    row.patchValue({ discount: '9', categoryId: 'other' });
+    entry.submit();
+    expect(submit).not.toHaveBeenCalled();
+    expect(editor.differences()).toHaveLength(2);
+    row.patchValue({ categoryId: '' });
+    entry.submit();
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: '90.00',
+        receipt: expect.objectContaining({ items: [expect.objectContaining({ name: 'Tea' })] }),
+      }),
+    );
+  });
+
+  it('opens the itemized editor and submits the calculated total in the expense currency', () => {
+    const entry = fixture.componentInstance;
+    const submit = jest.fn();
+    entry.submitted.subscribe(submit);
+    fixture.componentRef.setInput('expense', true);
+    fixture.detectChanges();
+    entry.form.controls.categoryId.setValue('food');
+    const root = fixture.nativeElement as HTMLElement;
+    chooseSiteSelectOption(fixture, '#entry-mode', 'detailed');
+    fixture.detectChanges();
+    const input = (selector: string, value: string) => {
+      const field = root.querySelector<HTMLInputElement>(selector)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    };
+    input('#item-0-name', 'Tea');
+    input('#item-0-qty', '0.75');
+    input('#item-0-price', '180');
+    expect(root.querySelector('input#entry-amount')).toBeNull();
+    expect(root.querySelector('output#entry-amount')!.textContent).toMatch(/^135[.,]00$/);
+    entry.submit();
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: '135.00',
+        receipt: expect.objectContaining({
+          items: [expect.objectContaining({ unitPrice: '180.00', quantity: '0.75' })],
+        }),
+      }),
+    );
+  });
+
+  it('points to the missing product instead of rejecting a positive receipt total', () => {
+    const entry = fixture.componentInstance;
+    fixture.componentRef.setInput('expense', true);
+    fixture.detectChanges();
+    entry.form.controls.categoryId.setValue('food');
+    chooseSiteSelectOption(fixture, '#entry-mode', 'detailed');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const editor = entry.receiptEditor()!;
+    editor.lines.at(0).patchValue({ name: 'Tea', amount: '350' });
+    editor.add();
+    fixture.detectChanges();
+    const submit = root.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    submit.focus();
+    submit.click();
+    fixture.detectChanges();
+    const name = root.querySelector<HTMLInputElement>('#item-1-name')!;
+    expect(document.activeElement).toBe(name);
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(root.querySelectorAll('[role=alert]')).toHaveLength(1);
+    editor.lines.at(1).patchValue({ name: 'Milk', amount: '50', discount: '60' });
+    submit.click();
+    fixture.detectChanges();
+    const discount = root.querySelector<HTMLInputElement>('#item-1-discount')!;
+    expect(discount.closest('[hidden]')).toBeNull();
+    expect(document.activeElement).toBe(discount);
+    editor.lines.at(1).controls.discount.setValue('10');
+    fixture.detectChanges();
+    expect(root.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('distinguishes the payable total from the item subtotal when tax is added without discounts', () => {
+    const entry = fixture.componentInstance;
+    fixture.componentRef.setInput('expense', true);
+    fixture.detectChanges();
+    chooseSiteSelectOption(fixture, '#entry-mode', 'detailed');
+    fixture.detectChanges();
+    const editor = entry.receiptEditor()!;
+    editor.lines.at(0).patchValue({ name: 'Bread', amount: '100' });
+    editor.addTax();
+    editor.taxes.at(0).patchValue({ value: '5' });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const total = root.querySelector('output#entry-amount')!;
+    const label = root.querySelector('label[for="entry-amount"]')!.textContent!.trim();
+    expect(total.textContent).toMatch(/^105[.,]00$/);
+    expect(root.querySelector('.receipt')!.textContent).toContain('100');
+    expect(label).toBe('Total');
+    expect(root.querySelector('.receipt')!.textContent).toContain('Items subtotal');
   });
 });

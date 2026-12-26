@@ -107,6 +107,60 @@ describe('FinanceTrackerPageComponent', () => {
     now.mockRestore();
   });
 
+  it('repeats an itemized expense at gross prices without previous discounts or attachments', () => {
+    jest
+      .spyOn(Temporal.Now, 'zonedDateTimeISO')
+      .mockReturnValue(Temporal.ZonedDateTime.from('2026-09-20T10:45+04:00[Asia/Yerevan]'));
+    const common = { quantity: '', unit: '', categoryId: '', unitPrice: '' };
+    const original = {
+      ...TRANSACTION,
+      amount: '900',
+      attachmentCount: 2,
+      receipt: {
+        discount: '100',
+        items: [
+          { ...common, name: 'Cheese', barcode: '012345', amount: '800', discount: '100' },
+          {
+            ...common,
+            name: 'Shampoo',
+            barcode: '',
+            amount: '300',
+            discount: '0',
+            quantity: '2',
+            unitPrice: '150',
+          },
+        ],
+      },
+    };
+    const page = fixture.componentInstance;
+    const dialog = transactionDialog();
+    page.repeatTransaction(original);
+    fixture.detectChanges();
+    expect(dialog.querySelector('output#finance-transaction-amount')?.textContent).toMatch(
+      /^1[\s,]?100[.,]00$/,
+    );
+    expect(dialog.querySelector<HTMLInputElement>('#item-0-code')?.value).toBe('012345');
+    expect(dialog.querySelector<HTMLInputElement>('#item-1-price')?.value).toBe('150');
+    expect(dialog.querySelector('.file')).toBeNull();
+    expect(page.pendingFiles()).toEqual([]);
+    expect(service.createTransaction).not.toHaveBeenCalled();
+    entries()[0].submit();
+    expect(service.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: '1100.00',
+        receipt: expect.objectContaining({
+          discount: '0.00',
+          items: [
+            expect.objectContaining({ name: 'Cheese', discount: '0.00' }),
+            expect.objectContaining({ name: 'Shampoo', discount: '0.00' }),
+          ],
+        }),
+      }),
+    );
+    expect(original.receipt.discount).toBe('100');
+    jest.restoreAllMocks();
+  });
+
   it('keeps the repeated draft after a failed save and lets the user retry', () => {
     const now = jest
       .spyOn(Temporal.Now, 'zonedDateTimeISO')

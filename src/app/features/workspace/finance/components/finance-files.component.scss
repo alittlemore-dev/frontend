@@ -1,0 +1,32 @@
+:host {
+  display: block;
+  min-width: 0;
+  grid-column: 1/-1;
+  font-size: 0.85rem;
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-color-soft);
+  padding-block: 0.5rem;
+}
+.file > :first-child {
+  overflow-wrap: anywhere;
+  flex: 1 1 10rem;
+  min-width: 0;
+  padding: 0;
+}
+.file-open {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: color-mix(in srgb, var(--link-color) 65%, var(--bs-body-color));
+  text-decoration: none;
+
+  > span {
+    min-width: 0;
+    text-decoration: underline;
+  }
+}

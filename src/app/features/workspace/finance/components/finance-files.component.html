@@ -1,0 +1,99 @@
+<div class="d-flex gap-2 flex-wrap align-items-center">
+  <input #picker class="d-none" type="file" [accept]="accept" multiple (change)="choose(picker)" />
+  <button
+    type="button"
+    class="btn btn-sm btn-outline-secondary d-flex gap-1 align-items-center"
+    [disabled]="disabled() || busy() || unavailable() || saved().length + pending().length >= 5"
+    (click)="picker.click()"
+  >
+    <svg
+      width="15"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      aria-hidden="true"
+    >
+      <path d="m9 13 7-7a2 2 0 0 1 3 3L9 19a4 4 0 1 1-6-6L14 2a6 6 0 0 1 9 8L12 21" /></svg
+    >{{ 'finance.files.add' | t }}
+  </button>
+  <small class="text-body-secondary">{{ 'finance.files.hint' | t }}</small>
+</div>
+@if (busy()) {
+  <small role="status">{{ 'shared.loading' | t }}</small>
+}
+@if (unavailable()) {
+  <small role="alert" class="text-danger">{{ 'finance.files.error' | t }}</small>
+  <button type="button" class="btn btn-sm btn-link" (click)="revision.set(revision() + 1)">
+    {{ 'finance.files.retry' | t }}
+  </button>
+}
+@for (file of saved(); track file.id) {
+  <div class="file">
+    <button
+      type="button"
+      class="file-open btn btn-sm btn-link text-start"
+      [disabled]="busy()"
+      (click)="open(file)"
+    >
+      <app-finance-file-thumbnail [extension]="extension(file.name)" [source]="file.content$" />
+      <span>{{ file.name }}</span>
+    </button>
+    @if (confirming() === file.id) {
+      <div class="d-flex gap-2 flex-wrap ms-auto">
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-danger"
+          [disabled]="disabled() || busy()"
+          (click)="remove(file)"
+        >
+          {{ 'finance.files.confirm' | t }}
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirming.set('')">
+          {{ 'shared.cancel' | t }}
+        </button>
+      </div>
+    } @else {
+      <button
+        type="button"
+        class="btn btn-sm text-body-secondary"
+        [disabled]="disabled() || busy()"
+        [attr.aria-label]="('finance.delete' | t) + ' ' + file.name"
+        (click)="confirming.set(file.id)"
+      >
+        ×
+      </button>
+    }
+  </div>
+}
+@for (file of pending(); track file) {
+  <div class="file">
+    @if (preview(file); as url) {
+      <a
+        class="file-open"
+        [href]="url"
+        [attr.download]="downloadName(file)"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <app-finance-file-thumbnail [extension]="extension(file.name)" [source]="file" />
+        <span>{{ file.name }}</span>
+      </a>
+    } @else {
+      <span>{{ file.name }}</span>
+    }
+    <button
+      type="button"
+      class="btn btn-sm text-body-secondary"
+      [disabled]="disabled()"
+      [attr.aria-label]="('finance.delete' | t) + ' ' + file.name"
+      (click)="discard(file)"
+    >
+      ×
+    </button>
+  </div>
+}
+@if (message()) {
+  <small role="alert" class="text-danger">{{ message() | t }}</small>
+}

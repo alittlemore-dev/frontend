@@ -9,6 +9,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
   selector: 'app-asset-date',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LocalizedDatePickerComponent],
+  styleUrl: './asset-date.component.scss',
   template: ` <label class="form-label" [for]="inputId()"
       >{{ label() }}
       @if (required()) {

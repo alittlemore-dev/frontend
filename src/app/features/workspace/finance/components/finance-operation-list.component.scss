@@ -112,7 +112,7 @@
   }
 
   th:first-child,
-  td:first-child {
+  td:first-child:not([colspan]) {
     padding-left: 0.9rem;
     width: 26%;
   }
@@ -140,7 +140,8 @@
   }
 }
 
-.finance-transaction-edit {
+.finance-transaction-edit,
+.finance-transaction-details {
   background: transparent;
   border: 0;
   border-radius: 0.3rem;
@@ -218,7 +219,7 @@
   }
 }
 
-@container (max-width: 23rem) {
+@container (max-width: 29rem) {
   .finance-transactions-table,
   .finance-transactions-table tbody {
     display: block;
@@ -279,10 +280,17 @@
     }
   }
 
+  .finance-empty-row,
   .finance-history-row,
   .finance-history-row td,
   .finance-transactions-table .finance-transactions-empty {
     display: block;
     width: 100%;
   }
+}
+
+.finance-row-actions .finance-files-button small {
+  font-size: 0.7rem;
+  color: var(--accent-color);
+  font-weight: 600;
 }

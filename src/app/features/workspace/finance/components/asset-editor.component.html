@@ -129,6 +129,7 @@
         @if (s.mode === 'movement') {
           <div class="col-12 col-md-6">
             <app-asset-date
+              class="finance-entry-date"
               inputId="asset-on-date"
               [label]="'finance.assets.date' | t"
               [disabled]="busy()"
@@ -269,6 +270,7 @@
         }
       </div>
     </fieldset>
+    <ng-content />
     @if (message()) {
       <p class="finance-entry-error text-danger mt-2" role="alert">{{ message() | t }}</p>
     }
@@ -287,7 +289,10 @@
         class="btn btn-sm"
         [class.detail-save]="s.mode === 'movement'"
         [class.btn-success]="s.mode !== 'movement'"
-        [disabled]="busy() || needsHolding() || (needsBudgetPreview() && !budgetPreview())"
+        [disabled]="
+          busy() ||
+          (!uploadOnly() && (needsHolding() || (needsBudgetPreview() && !budgetPreview())))
+        "
       >
         {{ (s.mode === 'movement' && !s.movement ? 'shared.add' : 'shared.save') | t }}
       </button>

@@ -239,6 +239,51 @@ describe('Asset operations in the shared transaction list', () => {
     expect(date.textContent).not.toContain('2026-03');
   });
 
+  it.each(['depositExternal', 'openingBudget'] as const)(
+    'uploads files without revising an unchanged %s movement',
+    async (kind) => {
+      load([{ ...deposit, kind }]);
+      click('.finance-transaction-edit');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      if (kind === 'openingBudget') {
+        call('POST', 'opening-preview').flush({ availableAfter: '80', currency: 'RUB' });
+      }
+      const files = [new File(['1,2'], 'statement.csv')];
+      const upload = jest.fn();
+      fixture.componentInstance.uploads.subscribe(upload);
+      fixture.componentInstance.pending.set(files);
+      fixture.detectChanges();
+      submit(kind === 'openingBudget' ? 'app-asset-editor form' : undefined);
+      expect(upload).toHaveBeenCalledWith({ id: 'transfer', files });
+      expect(fixture.componentInstance.editing()).toBe(false);
+      http.expectNone((req) => req.method === 'PATCH');
+    },
+  );
+
+  it('saves changes carried back from manual entry before uploading an attachment', async () => {
+    const row: AssetMovement = { ...deposit, kind: 'fee' };
+    load([row]);
+    click('.finance-transaction-edit');
+    await fixture.whenStable();
+    select('#asset-operation-kind', 'depositExternal');
+    input('#asset-operation-amount', '18');
+    select('#asset-operation-kind', 'fee');
+    await fixture.whenStable();
+    const files = [new File(['1,2'], 'statement.csv')];
+    const upload = jest.fn();
+    fixture.componentInstance.uploads.subscribe(upload);
+    fixture.componentInstance.pending.set(files);
+    fixture.detectChanges();
+    submit('app-asset-editor form');
+    expect(upload).not.toHaveBeenCalled();
+    const patch = call('PATCH', 'movements/transfer');
+    expect(patch.request.body).toMatchObject({ kind: 'fee', amount: '18' });
+    patch.flush({ ...row, amount: '18' });
+    expect(upload).toHaveBeenCalledWith({ id: 'transfer', files });
+    load();
+  });
+
   it('edits a historic withdrawal, shows revisions and restores it with the most recent version', () => {
     const row: AssetMovement = { ...deposit, kind: 'withdrawExternal', version: 4 };
     const archived = { ...cash, archived: true };
