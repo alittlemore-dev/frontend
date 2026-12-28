@@ -1,0 +1,320 @@
+<div
+  class="modal d-block bg-dark bg-opacity-50"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="recipe-heading"
+  tabindex="-1"
+  (keydown.escape)="close()"
+>
+  <div
+    class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+  >
+    <form class="modal-content" [formGroup]="form" (ngSubmit)="save(false)">
+      <div class="modal-header">
+        @if (recipe()?.photoId; as photoId) {
+          <app-recipe-photo class="me-2" [photoId]="photoId" [alt]="recipe()?.title || ''" />
+        }
+        <h2 id="recipe-heading" class="h5 modal-title">{{ heading() | t }}</h2>
+        <button
+          type="button"
+          class="btn-close"
+          [attr.aria-label]="'shared.close' | t"
+          [disabled]="saving()"
+          (click)="close()"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <fieldset [disabled]="saving()">
+          @if (!recipe()) {
+            <p class="small text-body-secondary">{{ 'recipes.draftHelp' | t }}</p>
+          } @else if (!recipe()?.confirmed) {
+            <p class="small text-body-secondary">{{ 'recipes.required' | t }}</p>
+          }
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label for="recipe-title" class="form-label">
+                {{ 'recipes.name' | t }}
+                @if (recipe()) {
+                  <span class="required-marker text-danger" aria-hidden="true">*</span>
+                }
+              </label>
+              <input
+                class="form-control"
+                id="recipe-title"
+                maxlength="255"
+                formControlName="title"
+                [attr.aria-required]="!!recipe()"
+                [class.is-invalid]="error() === 'missing' && missing().title"
+              />
+            </div>
+            <div class="col-md-4">
+              <label for="recipe-category" class="form-label">{{ 'recipes.category' | t }}</label>
+              <input
+                class="form-control"
+                id="recipe-category"
+                maxlength="255"
+                formControlName="category"
+              />
+            </div>
+            @for (key of measures; track key) {
+              <div class="col-6 col-md-3">
+                <label class="form-label" [for]="'recipe-' + key">{{ 'recipes.' + key | t }}</label>
+                <input
+                  class="form-control"
+                  type="number"
+                  min="1"
+                  step="1"
+                  [class.is-invalid]="form.controls[key].invalid"
+                  [formControlName]="key"
+                  [id]="'recipe-' + key"
+                />
+              </div>
+            }
+          </div>
+          <div formArrayName="parts">
+            @for (part of parts.controls; track part; let i = $index) {
+              <section [formGroupName]="i" [class]="i ? 'mt-3 pt-3 border-top' : 'mt-3'">
+                @if (i) {
+                  @if (part.controls.parent.value; as parent) {
+                    <p class="small text-body-secondary text-break mb-1">
+                      {{
+                        'recipes.inside'
+                          | t
+                            : {
+                                name:
+                                  parts.at(parent).controls.name.value || ('recipes.untitled' | t),
+                              }
+                      }}
+                    </p>
+                  }
+                  <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <label [for]="'part-name-' + i">{{ 'recipes.part' | t }}</label>
+                    <button
+                      class="btn btn-link btn-sm text-danger-emphasis"
+                      type="button"
+                      (click)="remove(i)"
+                    >
+                      {{ 'recipes.removePart' | t }}
+                    </button>
+                  </div>
+                  <input
+                    class="form-control mb-3"
+                    [id]="'part-name-' + i"
+                    maxlength="255"
+                    formControlName="name"
+                  />
+                }
+                @let required = !!recipe() && parts.length === 1;
+                <div class="recipe-instructions">
+                  <div>
+                    <label class="form-label fw-semibold" [for]="'ingredients' + i">
+                      {{ 'recipes.ingredients' | t }}
+                      @if (required) {
+                        <span class="required-marker text-danger" aria-hidden="true">*</span>
+                      }
+                    </label>
+                    <textarea
+                      appTextareaAutosize
+                      [rows]="4"
+                      class="form-control"
+                      [id]="'ingredients' + i"
+                      formControlName="ingredients"
+                      [attr.aria-required]="required"
+                      [class.is-invalid]="!i && error() === 'missing' && missing().ingredients"
+                    ></textarea>
+                    @if (!i) {
+                      <div class="form-text">{{ 'recipes.ingredientsHelp' | t }}</div>
+                    }
+                  </div>
+                  <div class="recipe-steps" role="group" [attr.aria-label]="'recipes.steps' | t">
+                    <h3 class="fs-6 fw-semibold mb-1">
+                      {{ 'recipes.steps' | t }}
+                      @if (required) {
+                        <span class="required-marker text-danger" aria-hidden="true">*</span>
+                      }
+                    </h3>
+                    @if (!i) {
+                      <div class="form-text mt-0 mb-2">{{ 'recipes.stepsHelp' | t }}</div>
+                    }
+                    @let steps = part.controls.steps;
+                    @for (step of steps.controls; track step; let j = $index) {
+                      @let label = 'recipes.step' | t: { number: j + 1 };
+                      @let photo = step.controls.photo.value;
+                      @let text = step.controls.text;
+                      @let needsText = !!photo && !text.value.trim();
+                      <div role="group" [attr.aria-label]="label" class="recipe-step mb-2">
+                        <div class="d-flex gap-2 align-items-center mb-1">
+                          <label class="small fw-semibold me-auto" [for]="stepId(i, j)">
+                            {{ label }}
+                            @if (photo) {
+                              <span class="required-marker text-danger" aria-hidden="true">*</span>
+                            }
+                          </label>
+                          @if (steps.length > 1) {
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-outline-secondary"
+                              [attr.aria-label]="'recipes.stepUp' | t"
+                              [title]="'recipes.stepUp' | t"
+                              [disabled]="$first"
+                              (click)="moveStep(i, j, j - 1)"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-outline-secondary"
+                              [attr.aria-label]="'recipes.stepDown' | t"
+                              [title]="'recipes.stepDown' | t"
+                              [disabled]="$last"
+                              (click)="moveStep(i, j, j + 1)"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              class="btn btn-link text-danger-emphasis btn-sm px-1"
+                              (click)="removeStep(i, j)"
+                            >
+                              {{ 'recipes.removeStep' | t }}
+                            </button>
+                          }
+                        </div>
+                        <textarea
+                          #description
+                          class="form-control"
+                          appTextareaAutosize
+                          [rows]="2"
+                          [id]="stepId(i, j)"
+                          [formControl]="text"
+                          [attr.aria-required]="!!photo || (required && steps.length === 1)"
+                          [class.is-invalid]="
+                            (!i && error() === 'missing' && missing().steps) ||
+                            (needsText && error() === 'recipes.stepPhotoNeedsText')
+                          "
+                          (input)="splitSteps(i, j, description.value)"
+                        ></textarea>
+                        @if (needsText && error() === 'recipes.stepPhotoNeedsText') {
+                          <div class="invalid-feedback">{{ 'recipes.stepPhotoNeedsText' | t }}</div>
+                        }
+                        <app-recipe-step-photo
+                          class="d-block mt-1"
+                          [number]="j + 1"
+                          [photo]="photo"
+                          (photoChange)="step.controls.photo.setValue($event)"
+                        />
+                      </div>
+                    }
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm"
+                      (click)="addStep(i)"
+                    >
+                      {{ 'recipes.addStep' | t }}
+                    </button>
+                  </div>
+                </div>
+                @if (i) {
+                  <button type="button" class="btn btn-link btn-sm px-0" (click)="add(i)">
+                    {{ 'recipes.nested' | t }}
+                  </button>
+                }
+              </section>
+            }
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm mt-3" (click)="add(0)">
+            {{ 'recipes.addPart' | t }}
+          </button>
+          @if (sourceError()) {
+            <p role="alert">
+              {{ 'recipes.copyError' | t }}
+              <button type="button" class="btn btn-link btn-sm" (click)="loadSources()">
+                {{ 'shared.retry' | t }}
+              </button>
+            </p>
+          }
+          @if (sources().length) {
+            <div class="mt-3">
+              <label for="recipe-source" class="form-label">{{ 'recipes.copyFrom' | t }}</label>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="flex-grow-1 min-w-0">
+                  <ds-site-select
+                    inputId="recipe-source"
+                    [options]="options()"
+                    controlSize="default"
+                    appearance="default"
+                    [required]="false"
+                    [invalid]="false"
+                    [controlDisabled]="saving()"
+                    [formControl]="selected"
+                  />
+                </div>
+                <button
+                  class="btn btn-outline-secondary"
+                  type="button"
+                  [disabled]="!selected.value"
+                  (click)="copy()"
+                >
+                  {{ 'recipes.copy' | t }}
+                </button>
+              </div>
+            </div>
+          }
+          <label class="form-label d-block mt-3" for="recipe-notes">{{
+            'recipes.notes' | t
+          }}</label>
+          <textarea
+            class="form-control"
+            appTextareaAutosize
+            id="recipe-notes"
+            formControlName="notes"
+            maxlength="100000"
+          ></textarea>
+        </fieldset>
+        @if (recipe(); as current) {
+          <app-recipe-history class="mt-3" [events]="current.history" />
+        }
+      </div>
+      @if (errorMessage(); as message) {
+        <div role="alert" class="text-danger small px-3 py-1">{{ message }}</div>
+      }
+      <div class="modal-footer">
+        @if (recipe() && !recipe()?.confirmed) {
+          <button
+            type="button"
+            class="btn btn-sm btn-link text-danger-emphasis me-auto"
+            [disabled]="saving()"
+            (click)="deleteDraft()"
+          >
+            {{ 'shared.delete' | t }}
+          </button>
+          <button type="submit" class="btn btn-sm btn-outline-secondary" [disabled]="saving()">
+            {{ 'recipes.defer' | t }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-success"
+            [disabled]="saving()"
+            (click)="save(true)"
+          >
+            {{ 'recipes.confirm' | t }}
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="saving()"
+            (click)="close()"
+          >
+            {{ 'shared.cancel' | t }}
+          </button>
+          <button type="submit" class="btn btn-success" [disabled]="saving()">
+            {{ (recipe() ? 'shared.save' : 'recipes.submit') | t }}
+          </button>
+        }
+      </div>
+    </form>
+  </div>
+</div>

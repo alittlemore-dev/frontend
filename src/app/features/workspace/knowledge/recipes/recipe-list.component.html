@@ -1,0 +1,302 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <h1 class="h4 mb-0">{{ 'recipes.title' | t }}</h1>
+  <div class="d-flex flex-wrap gap-2">
+    <button
+      type="button"
+      class="btn btn-success btn-sm"
+      [disabled]="busy()"
+      (click)="editor.set(null)"
+    >
+      {{ 'recipes.add' | t }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm"
+      [disabled]="busy()"
+      (click)="choosing.set(true)"
+    >
+      {{ 'recipes.random' | t }}
+    </button>
+  </div>
+</div>
+<nav class="nav nav-tabs flex-wrap gap-1 mb-3" [attr.aria-label]="'recipes.title' | t">
+  <a
+    class="nav-link"
+    [class.active]="!applied().queue"
+    [attr.aria-current]="!applied().queue ? 'page' : null"
+    [routerLink]="path"
+    [queryParams]="{ tab: null, page: null }"
+    queryParamsHandling="merge"
+    >{{ 'recipes.collection' | t }}</a
+  >
+  <a
+    class="nav-link"
+    [class.active]="applied().queue"
+    [attr.aria-current]="applied().queue ? 'page' : null"
+    [routerLink]="path"
+    [queryParams]="{ tab: 'queue', page: null }"
+    queryParamsHandling="merge"
+    >{{ 'recipes.queue' | t }}
+    @if (page()?.queueCount) {
+      ({{ page()?.queueCount }})
+    }
+  </a>
+</nav>
+@if (!applied().queue) {
+  <form class="mb-3" [formGroup]="form" (ngSubmit)="apply()">
+    <div class="collection-search">
+      <div class="flex-grow-1">
+        <label for="recipe-search" class="visually-hidden">{{ 'recipes.search' | t }}</label>
+        <input
+          type="search"
+          class="form-control form-control-sm"
+          id="recipe-search"
+          formControlName="searchQuery"
+          [placeholder]="'recipes.search' | t"
+        />
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit">
+        {{ 'knowledgePeople.applyFilters' | t }}
+      </button>
+      <button
+        class="btn btn-outline-secondary btn-sm"
+        type="button"
+        [attr.aria-expanded]="filtersOpen()"
+        aria-controls="recipe-filters"
+        (click)="filtersOpen.set(!filtersOpen())"
+      >
+        {{ 'shared.filters.title' | t }}
+      </button>
+    </div>
+    <div
+      class="collection-filters border-bottom pb-3 mt-3"
+      [hidden]="!filtersOpen()"
+      id="recipe-filters"
+    >
+      <div class="filter-sort">
+        <label for="category" class="form-label">{{ 'recipes.category' | t }}</label>
+        <ds-site-select
+          inputId="category"
+          [options]="categories()"
+          controlSize="small"
+          appearance="default"
+          [required]="false"
+          [invalid]="false"
+          [controlDisabled]="false"
+          formControlName="category"
+        />
+      </div>
+      <fieldset>
+        <legend class="fs-6">{{ 'recipes.conditions' | t }}</legend>
+        <div class="d-flex gap-2 flex-wrap">
+          <label class="form-check form-check-inline m-0"
+            ><input type="checkbox" class="form-check-input" formControlName="quick" />{{
+              'recipes.quick' | t
+            }}</label
+          >
+          <label class="form-check form-check-inline m-0"
+            ><input type="checkbox" class="form-check-input" formControlName="favorite" />{{
+              'recipes.favorites' | t
+            }}</label
+          >
+        </div>
+      </fieldset>
+    </div>
+    @if (chips().length) {
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        @for (chip of chips(); track chip.key) {
+          <button
+            class="btn btn-outline-secondary btn-sm text-break"
+            type="button"
+            (click)="removeFilter(chip.key)"
+          >
+            {{ chip.label }} <span aria-hidden="true">×</span
+            ><span class="visually-hidden">{{ 'shared.filters.remove' | t }}</span>
+          </button>
+        }
+        <button
+          type="button"
+          class="btn btn-link btn-sm"
+          (click)="navigate({ q: null, category: null, quick: null, favorite: null })"
+        >
+          {{ 'knowledgePeople.resetFilters' | t }}
+        </button>
+      </div>
+    }
+  </form>
+}
+@if (loading()) {
+  <ds-loading-spinner [ariaLabel]="'shared.loading' | t" />
+} @else if (error(); as problem) {
+  <ds-error-message
+    [error]="
+      problem.code && problem.code !== 'unknown'
+        ? problem
+        : { message: ('recipes.actionError' | t) }
+    "
+    [retryLabel]="'shared.retry' | t"
+    (retry)="load()"
+  />
+} @else if (page(); as data) {
+  @if (!data.items.length) {
+    <ds-empty-state
+      [message]="
+        (applied().queue
+          ? 'recipes.emptyQueue'
+          : chips().length
+            ? 'shared.filters.noResults'
+            : 'recipes.empty'
+        ) | t
+      "
+    />
+  } @else {
+    <ul class="list-unstyled collection-list mb-3">
+      @for (item of data.items; track item.id) {
+        <li class="collection-row recipes-row">
+          <div class="d-flex gap-2 align-items-start min-w-0">
+            @if (item.photoId) {
+              <app-recipe-photo [photoId]="item.photoId" alt="" />
+            } @else if (item.confirmed) {
+              <span
+                class="rounded border d-inline-flex align-items-center justify-content-center flex-shrink-0 text-body-secondary recipe-initial"
+                aria-hidden="true"
+                >{{ item.title.slice(0, 1) }}</span
+              >
+            }
+            <div class="min-w-0">
+              @if (item.confirmed) {
+                <a
+                  class="fw-semibold"
+                  [routerLink]="[path, item.id]"
+                  queryParamsHandling="preserve"
+                  >{{ item.title }}</a
+                >
+              } @else {
+                <button
+                  type="button"
+                  class="btn btn-link text-start p-0 fw-semibold text-break"
+                  aria-haspopup="dialog"
+                  [attr.aria-disabled]="busy()"
+                  [class.disabled]="busy()"
+                  (click)="review(item.id)"
+                >
+                  {{ item.title || ('recipes.untitled' | t) }}
+                </button>
+              }
+              <span class="d-block small text-body-secondary">{{
+                item.confirmed ? item.category : item.sender
+              }}</span>
+            </div>
+          </div>
+          <div class="small text-body-secondary row-metadata">
+            {{ item.confirmed ? amounts(item) : updated(item) }}
+          </div>
+          <div class="small text-body-secondary row-tags">
+            @if (!item.confirmed) {
+              {{ 'recipes.pending' | t }}
+            } @else if (item.favorite) {
+              {{ 'recipes.favorites' | t }}
+            }
+          </div>
+          @if (item.confirmed) {
+            <div class="row-actions">
+              <app-recipe-actions
+                [item]="item"
+                (edit)="editor.set($event)"
+                (changed)="load()"
+                (deleted)="load()"
+              />
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <span class="small text-body-secondary"
+        >{{ 'knowledgePeople.page' | t }} {{ applied().page }} / {{ pages() }} ·
+        {{ 'knowledgePeople.total' | t: { count: data.totalCount } }}</span
+      >
+      <div class="d-flex gap-2 align-items-center">
+        <div class="pagination-size">
+          <label class="form-label" for="recipe-size">{{ 'knowledgePeople.pageSize' | t }}</label>
+          <ds-site-select
+            inputId="recipe-size"
+            [options]="pageSizes"
+            [value]="applied().pageSize.toString()"
+            controlSize="small"
+            appearance="default"
+            [required]="true"
+            [invalid]="false"
+            [controlDisabled]="false"
+            (valueChange)="navigate({ pageSize: $event })"
+          />
+        </div>
+        @if (pages() > 1) {
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="applied().page === 1"
+            (click)="navigate({ page: applied().page - 1 })"
+          >
+            {{ 'shared.back' | t }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="applied().page === pages()"
+            (click)="navigate({ page: applied().page + 1 })"
+          >
+            {{ 'shared.next' | t }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+}
+@if (editor() !== undefined) {
+  <app-recipe-editor
+    [recipe]="editor() ?? null"
+    (closed)="editor.set(undefined)"
+    (deleted)="deleted()"
+    (saved)="saved($event)"
+  />
+}
+@if (choosing()) {
+  <div
+    class="modal d-block bg-dark bg-opacity-50"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="random-title"
+    tabindex="-1"
+    (keydown.escape)="choosing.set(false)"
+  >
+    <div class="modal-dialog modal-dialog-centered" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="random-title">{{ 'recipes.random' | t }}</h2>
+          <button
+            class="btn-close"
+            type="button"
+            [attr.aria-label]="'shared.close' | t"
+            (click)="choosing.set(false)"
+          ></button>
+        </div>
+        <div class="modal-body d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-success" [disabled]="busy()" (click)="random(false)">
+            {{ 'recipes.any' | t }}
+          </button>
+          @if (chips().length && !applied().queue) {
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              [disabled]="busy()"
+              (click)="random(true)"
+            >
+              {{ 'recipes.matching' | t }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

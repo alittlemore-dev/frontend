@@ -58,6 +58,23 @@ export const workspaceRoutes: Routes = [
           ),
       },
       {
+        path: 'knowledge/recipes',
+        title: 'recipes.title',
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./knowledge/recipes/recipe-list.component').then((m) => m.RecipeListComponent),
+      },
+      {
+        path: 'knowledge/recipes/:id',
+        title: 'recipes.detail',
+        data: { workspaceNavigation: 'contextual' },
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./knowledge/recipes/recipe-detail.component').then(
+            (m) => m.RecipeDetailComponent,
+          ),
+      },
+      {
         path: 'resumes',
         title: 'resumeWorkspace.title',
         canDeactivate: [unsavedChangesGuard],

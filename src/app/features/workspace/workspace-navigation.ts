@@ -46,6 +46,13 @@ export const WORKSPACE_NAVIGATION_SECTIONS: readonly WorkspaceNavigationSection[
         route: '/personal-workspace/events',
         badgeTextKey: null,
       },
+      {
+        key: 'knowledge-recipes',
+        icon: 'document',
+        labelKey: 'recipes.title',
+        route: '/personal-workspace/knowledge/recipes',
+        badgeTextKey: null,
+      },
     ],
   },
 ];

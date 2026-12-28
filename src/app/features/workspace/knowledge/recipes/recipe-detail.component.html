@@ -1,0 +1,167 @@
+<article class="detail-editor">
+  <header class="detail-header">
+    <div class="detail-context mb-0">
+      <button class="btn btn-link btn-sm p-0 text-decoration-none" type="button" (click)="back()">
+        <span aria-hidden="true">←</span> {{ 'shared.back' | t }}
+      </button>
+      <span>{{ 'recipes.detail' | t }}</span>
+    </div>
+    @if (recipe(); as current) {
+      @if (current.confirmed) {
+        <app-recipe-actions
+          [item]="current"
+          (edit)="editing.set($event)"
+          (changed)="saved($event)"
+          (deleted)="back()"
+        />
+      } @else {
+        <button class="btn btn-sm btn-success" type="button" (click)="editing.set(current)">
+          {{ 'recipes.review' | t }}
+        </button>
+      }
+    }
+  </header>
+  @if (error(); as problem) {
+    <ds-error-message
+      [error]="
+        problem.code && problem.code !== 'unknown'
+          ? problem
+          : { message: ('recipes.actionError' | t) }
+      "
+      [retryLabel]="'shared.retry' | t"
+      (retry)="load()"
+    />
+  } @else if (recipe(); as item) {
+    <section class="overview d-flex align-items-center gap-4 mb-4">
+      @if (item.photoId) {
+        <app-recipe-photo
+          class="cover"
+          [photoId]="item.photoId"
+          [alt]="item.title || ('recipes.untitled' | t)"
+          [expandable]="true"
+        />
+      }
+      <div class="min-w-0">
+        @if (item.category || item.favorite || !item.confirmed) {
+          <div class="d-flex flex-wrap align-items-baseline gap-2 small fw-semibold mb-2">
+            @if (item.category) {
+              <span class="category rounded-pill py-1 px-3 text-break">{{ item.category }}</span>
+            }
+            @if (item.favorite) {
+              <span class="text-body-secondary"
+                ><span aria-hidden="true">★</span> {{ 'recipes.favorites' | t }}</span
+              >
+            }
+            @if (!item.confirmed) {
+              <span>{{ 'recipes.pending' | t }}</span>
+            }
+          </div>
+        }
+        <h1 class="h3 fw-bold mb-0 text-break">{{ item.title || ('recipes.untitled' | t) }}</h1>
+        @if (item.minutes || item.portions || item.pieces || item.weightGrams) {
+          <dl class="metrics d-flex flex-wrap row-gap-2 mt-3 mb-0">
+            @if (item.minutes) {
+              <div>
+                <dt>{{ 'recipes.time' | t }}</dt>
+                <dd>{{ 'recipes.duration' | t: { count: item.minutes } }}</dd>
+              </div>
+            }
+            @if (item.portions) {
+              <div>
+                <dt>{{ 'recipes.portions' | t }}</dt>
+                <dd>{{ item.portions }}</dd>
+              </div>
+            }
+            @if (item.pieces) {
+              <div>
+                <dt>{{ 'recipes.yield' | t }}</dt>
+                <dd>{{ 'recipes.count' | t: { count: item.pieces } }}</dd>
+              </div>
+            }
+            @if (item.weightGrams) {
+              <div>
+                <dt>{{ 'recipes.weight' | t }}</dt>
+                <dd>{{ 'recipes.mass' | t: { count: item.weightGrams } }}</dd>
+              </div>
+            }
+          </dl>
+        }
+        @if (item.notes) {
+          <p class="recipe-text text-body-secondary mb-0 mt-3">{{ item.notes }}</p>
+        }
+      </div>
+    </section>
+    <div class="method border-top py-4">
+      <section>
+        <h2 class="h5 fw-semibold mb-4">
+          {{ 'recipes.ingredients' | t }}
+          <span class="small text-body-secondary ms-1">{{ ingredientCount() }}</span>
+        </h2>
+        @for (part of parts(); track $index) {
+          @if (part.ingredients.length) {
+            @if (part.heading) {
+              <h3 class="h6 fw-semibold text-break">{{ part.heading }}</h3>
+            }
+            <ul class="list-unstyled mb-4">
+              @for (line of part.ingredients; track $index) {
+                <li class="py-2 text-break">
+                  @if (line.amount) {
+                    <div class="d-flex align-items-baseline gap-2">
+                      <span>{{ line.product }}</span>
+                      <span class="leader flex-grow-1"></span>
+                      <span class="fw-semibold text-end">{{ line.amount }}</span>
+                    </div>
+                    @if (line.note) {
+                      <span class="small text-body-secondary">{{ line.note }}</span>
+                    }
+                  } @else {
+                    <span class="recipe-text">{{ line.original }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
+      </section>
+      <section>
+        <h2 class="h5 fw-semibold mb-4">
+          {{ 'recipes.steps' | t }}
+          <span class="small text-body-secondary ms-1">{{ stepCount() }}</span>
+        </h2>
+        @for (part of parts(); track $index) {
+          @if (part.steps.length) {
+            @if (part.heading) {
+              <h3 class="h6 fw-semibold text-break mb-3">{{ part.heading }}</h3>
+            }
+            <ol class="list-unstyled mb-4">
+              @for (step of part.steps; track $index; let i = $index) {
+                <li class="position-relative mb-4">
+                  <p class="recipe-text mb-0">{{ step }}</p>
+                  @if (part.stepPhotoIds?.[i]; as id) {
+                    <app-recipe-photo
+                      class="step"
+                      [photoId]="id"
+                      [alt]="'recipes.stepPhoto' | t: { number: i + 1 }"
+                      [expandable]="true"
+                    />
+                  }
+                </li>
+              }
+            </ol>
+          }
+        }
+      </section>
+    </div>
+    <app-recipe-history [events]="item.history" />
+  } @else {
+    <ds-loading-spinner [ariaLabel]="'shared.loading' | t" />
+  }
+</article>
+@if (editing(); as current) {
+  <app-recipe-editor
+    [recipe]="current"
+    (closed)="editing.set(null)"
+    (deleted)="back()"
+    (saved)="saved($event)"
+  />
+}
