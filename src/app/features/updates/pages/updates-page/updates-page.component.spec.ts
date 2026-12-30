@@ -1,3 +1,6 @@
+import { ContentService } from '../../../../core/content/content.service';
+import { of } from 'rxjs';
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { SeoService } from '../../../../core/seo/seo.service';
@@ -7,37 +10,50 @@ import { UpdatesPageComponent } from './updates-page.component';
 describe('UpdatesPageComponent', () => {
   let fixture: ComponentFixture<UpdatesPageComponent>;
   let i18n: I18nService;
-  let seoService: { setTranslatedMeta: jest.Mock };
+  let seoService: { setMeta: jest.Mock };
 
   beforeEach(async () => {
     seoService = {
-      setTranslatedMeta: jest.fn(),
+      setMeta: jest.fn(),
     };
 
     await TestBed.configureTestingModule({
       imports: [UpdatesPageComponent],
       providers: [
-        provideI18nTesting({
-          'updates.seo.title': 'Обновления',
-          'updates.seo.description': 'Публичный журнал изменений сайта.',
-          'updates.hero.kicker': 'Журнал изменений',
-          'updates.hero.title': 'Обновления сайта',
-          'updates.hero.lead':
-            'Крупные изменения сайта-портфолио и раздела статей, сгруппированные по месяцам.',
-          'updates.tag.backend': 'Backend',
-          'updates.tag.frontend': 'Frontend',
-          'updates.tag.content': 'Контент',
-          'updates.tag.seo': 'SEO',
-          'updates.tag.analytics': 'Аналитика',
-          'updates.tag.matrix': 'Матрица',
-          'updates.tag.infra': 'Инфраструктура',
-          'updates.tag.admin': 'Админка',
-          'updates.tag.auth': 'Auth',
-          'updates.tag.localization': 'Локализация',
-          'updates.tag.quality': 'Качество',
-          'updates.tag.security': 'Безопасность',
-          'updates.tag.delivery': 'Доставка',
-        }),
+        {
+          provide: ContentService,
+          useValue: {
+            page: (_slug: string, language: string) =>
+              of({
+                page: {
+                  seoTitle: 'Updates',
+                  seoDescription: 'Timeline',
+                  blocks: [
+                    {
+                      kind: 'hero',
+                      key: 'hero',
+                      title: 'Обновления сайта',
+                      body: 'Крупные изменения сайта-портфолио и раздела статей',
+                      links: [],
+                    },
+                  ],
+                },
+                links: [],
+                updates: [
+                  {
+                    slug: 'new',
+                    month: '2026-05',
+                    title: language === 'ru' ? 'Анонс' : 'Announcement',
+                    summary: 'Example',
+                    tags: ['seo'],
+                  },
+                ],
+                tags: [{ slug: 'seo', label: 'SEO' }],
+              }),
+          },
+        },
+        provideRouter([]),
+        provideI18nTesting(),
         { provide: SeoService, useValue: seoService },
       ],
     }).compileComponents();
@@ -48,9 +64,9 @@ describe('UpdatesPageComponent', () => {
   });
 
   it('sets localized SEO metadata with canonical alternates', () => {
-    expect(seoService.setTranslatedMeta).toHaveBeenCalledWith({
-      titleKey: 'updates.seo.title',
-      descriptionKey: 'updates.seo.description',
+    expect(seoService.setMeta).toHaveBeenCalledWith({
+      title: 'Updates',
+      description: 'Timeline',
       canonicalPath: '/ru/updates',
       alternates: [
         { language: 'ru', path: '/ru/updates' },

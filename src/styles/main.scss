@@ -25,3 +25,35 @@ textarea.app-textarea-autosize {
   --resume-paper-band-bg: #f6f9fc;
   --resume-paper-border: #c9d9e8;
 }
+
+.app-shell:has(app-content-editor) app-site-footer.mt-auto {
+  display: none;
+}
+app-content-editor {
+  [data-change='modified'] {
+    --change-color: var(--bs-warning);
+  }
+  [data-change='added'] {
+    --change-color: var(--bs-success);
+  }
+  [data-change='removed'] {
+    --change-color: var(--bs-danger);
+  }
+  [data-change='removed'] [inert] {
+    text-decoration: line-through;
+  }
+  [data-change]:not([data-change='']) {
+    background-color: color-mix(in srgb, var(--change-color) 24%, var(--bs-body-bg)) !important;
+    box-shadow: inset 0 -2px var(--change-color);
+  }
+  [data-change='removed'] [data-change] {
+    --change-color: var(--bs-danger);
+  }
+  [data-change='removed'] > button {
+    color: var(--bs-body-color) !important;
+    font-weight: 600;
+  }
+  .compact footer > div {
+    flex-direction: column !important;
+  }
+}

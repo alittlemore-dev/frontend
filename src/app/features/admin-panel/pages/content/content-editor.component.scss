@@ -1,0 +1,46 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.tools {
+  position: sticky;
+  top: 3.5rem;
+  z-index: 5;
+  background: var(--bs-body-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+}
+.tools select {
+  max-width: 100%;
+}
+.canvas {
+  outline: 1px solid var(--bs-border-color);
+  max-width: 100%;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.key {
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.25rem;
+}
+.contact {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr) auto;
+  align-items: center;
+}
+@container (max-width:600px) {
+  .contact {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .contact input {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 575px) {
+  .tools {
+    position: static;
+  }
+}

@@ -1,5 +1,6 @@
 <nav
-  class="navbar nav-blur fixed-top px-3 px-lg-4 py-1 border-bottom"
+  [class.fixed-top]="!previewLanguage()"
+  class="navbar nav-blur px-3 px-lg-4 py-1 border-bottom"
   [attr.aria-label]="'shell.navigation' | t"
 >
   <div class="container-fluid px-0 d-flex align-items-center justify-content-between gap-3">
@@ -24,7 +25,7 @@
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
-      @if (identity.logo(); as logo) {
+      @if (!previewLanguage() && identity.logo(); as logo) {
         <img
           [src]="logo"
           [alt]="identity.labelKey() | t"
@@ -33,198 +34,179 @@
           class="service-logo"
         />
       }
-      <span class="service-name small fw-semibold">{{ identity.labelKey() | t }}</span>
+      <span class="service-name small fw-semibold">{{
+        (previewLanguage() ? 'shell.services.site' : identity.labelKey()) | t
+      }}</span>
     </div>
-    <ds-dropdown
-      id="site-account-menu"
-      [label]="(isLoggedIn() ? 'shell.account' : 'shell.settings') | t"
-      (openChange)="accountMenuChanged($event)"
-    >
-      <span dsDropdownTrigger class="account-menu-trigger" data-testid="account-menu-trigger">
-        @if (isLoggedIn()) {
-          <span class="account-menu-avatar" aria-hidden="true">
-            @if (accountTrigger().avatarObjectUrl; as avatarObjectUrl) {
-              <img [src]="avatarObjectUrl" alt="" />
-            } @else {
-              <span data-testid="account-menu-initials">{{ accountTrigger().initials }}</span>
-            }
-          </span>
-          <span class="account-menu-name">{{ accountTrigger().username }}</span>
-        } @else {
-          <span class="account-menu-name">{{ 'shell.settings' | t }}</span>
-        }
-      </span>
-      @if (isLoggedIn()) {
-        <a
-          class="dropdown-item"
-          routerLink="/account/me"
-          routerLinkActive="active"
-          (click)="closeAccountMenu()"
-        >
-          {{ 'shell.account.profile' | t }}
-        </a>
-        <a
-          class="dropdown-item"
-          routerLink="/account/settings"
-          routerLinkActive="active"
-          (click)="closeAccountMenu()"
-        >
-          {{ 'account.settings.title' | t }}
-        </a>
-      }
-      <button
-        type="button"
-        class="dropdown-item d-flex justify-content-between gap-4"
-        (click)="toggle()"
-        [disabled]="settingsService.saving()"
-        [attr.aria-label]="'shell.theme.toggle' | t"
+    @if (previewLanguage()) {
+      <span class="btn button-inactive dropdown-toggle small">{{ previewSettings() }}</span>
+    } @else {
+      <ds-dropdown
+        id="site-account-menu"
+        [label]="(isLoggedIn() ? 'shell.account' : 'shell.settings') | t"
+        (openChange)="accountMenuChanged($event)"
       >
-        <span>{{ 'shell.theme.toggle' | t }}</span><span class="text-body-secondary">{{
-          toggleLabel()
-        }}</span>
-      </button>
-      <button
-        type="button"
-        class="dropdown-item d-flex justify-content-between gap-4"
-        (click)="languageMenuOpen.set(!languageMenuOpen())"
-        [attr.aria-label]="'shell.language.label' | t"
-        aria-controls="site-language-options"
-        [attr.aria-expanded]="languageMenuOpen()"
-      >
-        <span>{{ 'shell.language.label' | t }}</span><span aria-hidden="true">⌄</span>
-      </button>
-      @if (languageMenuOpen()) {
-        <div
-          id="site-language-options"
-          class="ps-3"
-          role="group"
-          [attr.aria-label]="'shell.language.label' | t"
-        >
-          @for (language of languageOptions(); track language.code) {
-            <button
-              type="button"
-              class="dropdown-item d-flex justify-content-between gap-4"
-              (click)="switchLanguage(language.code)"
-              [disabled]="settingsService.saving()"
-              [attr.aria-pressed]="language.selected"
-              [title]="language.label"
-            >
-              <span>{{ language.shortLabel }}</span>
-              @if (language.selected) {
-                <span aria-hidden="true">✓</span>
+        <span dsDropdownTrigger class="account-menu-trigger" data-testid="account-menu-trigger">
+          @if (isLoggedIn()) {
+            <span class="account-menu-avatar" aria-hidden="true">
+              @if (accountTrigger().avatarObjectUrl; as avatarObjectUrl) {
+                <img [src]="avatarObjectUrl" alt="" />
+              } @else {
+                <span data-testid="account-menu-initials">{{ accountTrigger().initials }}</span>
               }
-            </button>
+            </span>
+            <span class="account-menu-name">{{ accountTrigger().username }}</span>
+          } @else {
+            <span class="account-menu-name">{{ 'shell.settings' | t }}</span>
           }
-        </div>
-      }
-      <hr class="dropdown-divider" />
-      @if (isLoggedIn()) {
+        </span>
+        @if (isLoggedIn()) {
+          <a
+            class="dropdown-item"
+            routerLink="/account/me"
+            routerLinkActive="active"
+            (click)="closeAccountMenu()"
+          >
+            {{ 'shell.account.profile' | t }}
+          </a>
+          <a
+            class="dropdown-item"
+            routerLink="/account/settings"
+            routerLinkActive="active"
+            (click)="closeAccountMenu()"
+          >
+            {{ 'account.settings.title' | t }}
+          </a>
+        }
         <button
           type="button"
-          class="dropdown-item text-danger"
-          (click)="logout()"
-          [disabled]="busy()"
-          [attr.aria-busy]="busy()"
+          class="dropdown-item d-flex justify-content-between gap-4"
+          (click)="toggle()"
+          [disabled]="settingsService.saving()"
+          [attr.aria-label]="'shell.theme.toggle' | t"
         >
-          {{ 'shell.auth.logout' | t }}
+          <span>{{ 'shell.theme.toggle' | t }}</span><span class="text-body-secondary">{{
+            toggleLabel()
+          }}</span>
         </button>
-      } @else {
         <button
           type="button"
-          class="dropdown-item"
-          (click)="openLogin()"
-          [disabled]="restoringSession()"
-          [attr.aria-busy]="restoringSession()"
+          class="dropdown-item d-flex justify-content-between gap-4"
+          (click)="languageMenuOpen.set(!languageMenuOpen())"
+          [attr.aria-label]="'shell.language.label' | t"
+          aria-controls="site-language-options"
+          [attr.aria-expanded]="languageMenuOpen()"
         >
-          {{ 'shell.auth.login' | t }}
+          <span>{{ 'shell.language.label' | t }}</span><span aria-hidden="true">⌄</span>
         </button>
-      }
-    </ds-dropdown>
+        @if (languageMenuOpen()) {
+          <div
+            id="site-language-options"
+            class="ps-3"
+            role="group"
+            [attr.aria-label]="'shell.language.label' | t"
+          >
+            @for (language of languageOptions(); track language.code) {
+              <button
+                type="button"
+                class="dropdown-item d-flex justify-content-between gap-4"
+                (click)="switchLanguage(language.code)"
+                [disabled]="settingsService.saving()"
+                [attr.aria-pressed]="language.selected"
+                [title]="language.label"
+              >
+                <span>{{ language.shortLabel }}</span>
+                @if (language.selected) {
+                  <span aria-hidden="true">✓</span>
+                }
+              </button>
+            }
+          </div>
+        }
+        <hr class="dropdown-divider" />
+        @if (isLoggedIn()) {
+          <button
+            type="button"
+            class="dropdown-item text-danger"
+            (click)="logout()"
+            [disabled]="busy()"
+            [attr.aria-busy]="busy()"
+          >
+            {{ 'shell.auth.logout' | t }}
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="dropdown-item"
+            (click)="openLogin()"
+            [disabled]="restoringSession()"
+            [attr.aria-busy]="restoringSession()"
+          >
+            {{ 'shell.auth.login' | t }}
+          </button>
+        }
+      </ds-dropdown>
+    }
   </div>
 </nav>
-<ds-drawer
-  [label]="'shell.services.title' | t"
-  [closeLabel]="'shared.close' | t"
-  (openChange)="isNavOpen.set($event)"
->
-  <nav class="d-flex flex-column gap-2" [attr.aria-label]="'shell.services.title' | t">
-    <a
-      class="service-link"
-      routerLink="/personal-workspace"
-      routerLinkActive="link-active"
-      ariaCurrentWhenActive="page"
-      (click)="closeNav()"
-    >
-      <svg
-        class="service-icon"
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <rect x="3" y="6" width="18" height="15" rx="2" />
-        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 11h18M9 11v10" />
-      </svg>
-      {{ 'shell.services.workspace' | t }}
-    </a>
-    <a
-      class="service-link"
-      [routerLink]="matrixLink()"
-      routerLinkActive="link-active"
-      ariaCurrentWhenActive="page"
-      (click)="closeNav()"
-    >
-      <svg
-        class="service-icon"
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <rect x="3" y="3" width="18" height="18" rx="2" />
-        <path d="M9 3v18M15 3v18M3 9h18M3 15h18" />
-      </svg>
-      {{ 'shell.nav.matrix' | t }}
-    </a>
-    <a
-      class="service-link"
-      [routerLink]="articlesLink()"
-      routerLinkActive="link-active"
-      ariaCurrentWhenActive="page"
-      (click)="closeNav()"
-    >
-      <svg
-        class="service-icon"
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path
-          d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6"
-        />
-      </svg>
-      {{ 'shell.nav.articles' | t }}
-    </a>
-    @if (canManageContent()) {
+@if (!previewLanguage()) {
+  <ds-drawer
+    [label]="'shell.services.title' | t"
+    [closeLabel]="'shared.close' | t"
+    (openChange)="isNavOpen.set($event)"
+  >
+    <nav class="d-flex flex-column gap-2" [attr.aria-label]="'shell.services.title' | t">
       <a
         class="service-link"
-        routerLink="/admin-panel"
+        routerLink="/personal-workspace"
+        routerLinkActive="link-active"
+        ariaCurrentWhenActive="page"
+        (click)="closeNav()"
+      >
+        <svg
+          class="service-icon"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="6" width="18" height="15" rx="2" />
+          <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 11h18M9 11v10" />
+        </svg>
+        {{ 'shell.services.workspace' | t }}
+      </a>
+      <a
+        class="service-link"
+        [routerLink]="matrixLink()"
+        routerLinkActive="link-active"
+        ariaCurrentWhenActive="page"
+        (click)="closeNav()"
+      >
+        <svg
+          class="service-icon"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M9 3v18M15 3v18M3 9h18M3 15h18" />
+        </svg>
+        {{ 'shell.nav.matrix' | t }}
+      </a>
+      <a
+        class="service-link"
+        [routerLink]="articlesLink()"
         routerLinkActive="link-active"
         ariaCurrentWhenActive="page"
         (click)="closeNav()"
@@ -242,14 +224,41 @@
           aria-hidden="true"
         >
           <path
-            d="M5 3v4M5 11v10M12 3v10M12 17v4M19 3v4M19 11v10M2 7h6v4H2zM9 13h6v4H9zM16 7h6v4h-6z"
+            d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6"
           />
         </svg>
-        {{ 'shell.nav.adminPanel' | t }}
+        {{ 'shell.nav.articles' | t }}
       </a>
-    }
-  </nav>
-</ds-drawer>
+      @if (canManageContent()) {
+        <a
+          class="service-link"
+          routerLink="/admin-panel"
+          routerLinkActive="link-active"
+          ariaCurrentWhenActive="page"
+          (click)="closeNav()"
+        >
+          <svg
+            class="service-icon"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M5 3v4M5 11v10M12 3v10M12 17v4M19 3v4M19 11v10M2 7h6v4H2zM9 13h6v4H9zM16 7h6v4h-6z"
+            />
+          </svg>
+          {{ 'shell.nav.adminPanel' | t }}
+        </a>
+      }
+    </nav>
+  </ds-drawer>
+}
 
 @if (settingsService.applicationFailed()) {
   <div class="alert alert-danger container mt-3" role="alert">

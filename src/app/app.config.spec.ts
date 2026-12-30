@@ -4,6 +4,12 @@ import { authStartupMode, shouldTransferCacheRequest } from './app.config';
 describe('appConfig HTTP transfer cache filter', () => {
   it('allows safe public GET requests used by SSR pages', () => {
     expect(
+      shouldTransferCacheRequest(new HttpRequest('GET', '/api/content/pages/updates?language=en')),
+    ).toBe(true);
+    expect(shouldTransferCacheRequest(new HttpRequest('GET', '/api/content/admin/workspace'))).toBe(
+      false,
+    );
+    expect(
       shouldTransferCacheRequest(
         new HttpRequest(
           'GET',

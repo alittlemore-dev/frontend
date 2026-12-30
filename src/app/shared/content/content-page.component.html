@@ -1,0 +1,528 @@
+@if (data(); as d) {
+  <div
+    [attr.role]="editor ? null : 'main'"
+    [class]="
+      slug() === 'updates' ? 'updates-page container py-5' : 'site-case-study container py-5'
+    "
+  >
+    <div [class.row]="slug() !== 'updates'">
+      @for (b of d.page.blocks; track b.key) {
+        <section
+          [class]="
+            b.kind === 'hero'
+              ? slug() === 'updates'
+                ? 'updates-page__hero'
+                : 'site-case-study__hero'
+              : 'site-case-study__section'
+          "
+          [class.col-lg-7]="b.key === 'quality'"
+          [class.col-lg-5]="b.key === 'next'"
+          [attr.data-change]="editor?.mark(b)"
+        >
+          <div [attr.inert]="b.removed ? '' : null">
+            <div [class.row]="!!b.logoAlt" class="align-items-center" [class.g-4]="!!b.logoAlt">
+              <div [class.col-lg-8]="!!b.logoAlt">
+                @if (b.kicker) {
+                  <p class="text-success-emphasis fw-semibold mb-2">
+                    <app-content-copy [value]="b.kicker" />
+                  </p>
+                }
+                @if (b.kind === 'hero') {
+                  <h1 class="display-5 fw-bold mb-3 text-break">
+                    <app-content-copy [value]="b.title" label="content.heading" />
+                  </h1>
+                } @else {
+                  <h2 class="h3 fw-semibold">
+                    <app-content-copy [value]="b.title" label="content.heading" />
+                  </h2>
+                }
+                @if (b.body) {
+                  <p
+                    class="text-body-secondary"
+                    [class.lead]="b.kind === 'hero'"
+                    [class.mb-4]="b.kind === 'hero' && !!b.links.length"
+                    [class.mb-0]="!b.links.length"
+                  >
+                    <app-content-copy [value]="b.body" />
+                  </p>
+                }
+                @if (editor && editing() && b.links.length) {
+                  <div class="mt-3">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                      <strong>{{ 'content.links' | t }}</strong>
+                      <app-content-action
+                        action="content.addLink"
+                        (activate)="editor.addAction(b)"
+                      />
+                    </div>
+                    @for (a of b.links; track a) {
+                      <div
+                        class="link-row border rounded p-2 mb-2"
+                        [attr.data-change]="editor.mark(a)"
+                      >
+                        <div class="link-fields" [attr.inert]="a.removed ? '' : null">
+                          <label
+                            >{{ 'content.linkText' | t }} · {{ language().toUpperCase() }}
+                            <input
+                              class="form-control form-control-sm"
+                              #caption
+                              [value]="copy(a.label)"
+                              [attr.data-change]="
+                                typeof a.label === 'string' ? '' : editor.mark(a.label, language())
+                              "
+                              (input)="editor.changeText(a.label, caption.value)"
+                            />
+                          </label>
+                          <label
+                            >{{ 'content.target' | t }}
+                            <select
+                              class="form-select form-select-sm"
+                              #target
+                              [attr.data-change]="editor.mark(a, 'siteLink')"
+                              (change)="editor.changeTarget(a, target.value)"
+                            >
+                              <option value="/updates" [selected]="a.internalPath !== null">
+                                {{ 'content.internal' | t }}
+                              </option>
+                              @for (l of d.links; track l.key) {
+                                @if (!l.removed) {
+                                  <option [value]="l.key" [selected]="a.siteLink === l.key">
+                                    {{ copy(l.label) }}
+                                  </option>
+                                }
+                              }
+                            </select>
+                          </label>
+                          <label
+                            >{{ 'content.path' | t }}
+                            <input
+                              class="form-control form-control-sm"
+                              #path
+                              [readonly]="a.internalPath === null"
+                              [attr.data-change]="editor.mark(a, 'internalPath')"
+                              [value]="a.internalPath ?? href(d, a)"
+                              [title]="a.internalPath ?? href(d, a)"
+                              [class.is-invalid]="
+                                a.internalPath !== null && !editor.validPath(a.internalPath)
+                              "
+                              [attr.aria-invalid]="
+                                a.internalPath !== null && !editor.validPath(a.internalPath)
+                              "
+                              (input)="a.internalPath = path.value; editor.changed()"
+                            />
+                            @if (a.internalPath !== null && !editor.validPath(a.internalPath)) {
+                              <span class="invalid-feedback">{{ 'content.invalidPath' | t }}</span>
+                            }
+                          </label>
+                        </div>
+                        <app-content-action
+                          action="content.removeLink"
+                          [name]="copy(a.label)"
+                          [remove]="true"
+                          [restore]="a.removed"
+                          (activate)="editor.toggle(b.links, a)"
+                        />
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="d-flex flex-wrap gap-2">
+                    @for (a of b.links; track a) {
+                      @if (a.siteLink) {
+                        <a
+                          [class]="b.kind === 'hero' ? 'btn button-active' : ''"
+                          [href]="href(d, a)"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          >{{ copy(a.label) }}</a
+                        >
+                      } @else {
+                        <a
+                          [class]="b.kind === 'hero' ? 'btn button-inactive' : ''"
+                          [routerLink]="'/' + language() + a.internalPath"
+                          >{{ copy(a.label) }}</a
+                        >
+                      }
+                    }
+                  </div>
+                }
+              </div>
+              @if (b.logoAlt) {
+                <div class="col-lg-4 text-center" [class.text-lg-end]="!editing()">
+                  <img
+                    class="site-case-study__logo"
+                    [attr.data-change]="editor?.mark(b, 'logo')"
+                    [src]="b.logo || '/logo-192x192.webp'"
+                    [attr.srcset]="b.logo ? null : '/logo-192x192.webp 1x, /logo-512x512.webp 2x'"
+                    width="168"
+                    height="168"
+                    fetchpriority="high"
+                    loading="eager"
+                    decoding="async"
+                    [alt]="copy(b.logoAlt)"
+                  />
+                  @if (editor && editing()) {
+                    <div class="d-flex flex-column align-items-center gap-2 mt-2 small">
+                      <input
+                        type="file"
+                        #file
+                        hidden
+                        accept="image/png,image/jpeg,image/webp"
+                        (change)="replaceLogo(file, b)"
+                      />
+                      <button
+                        class="btn btn-sm btn-outline-secondary"
+                        type="button"
+                        [disabled]="editor.readingLogo()"
+                        (click)="file.click()"
+                      >
+                        {{ (editor.readingLogo() ? 'shared.loading' : 'content.changeLogo') | t }}
+                      </button>
+                      <span class="text-body-secondary">{{ 'content.logoFormats' | t }}</span>
+                      @if (logoError()) {
+                        <span class="text-danger" role="alert">{{
+                          'content.invalidLogo' | t
+                        }}</span>
+                      }
+                      @if (b.logo) {
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-link"
+                          [disabled]="editor.readingLogo()"
+                          (click)="b.logo = null; logoError.set(false); editor.changed()"
+                        >
+                          {{ 'content.defaultLogo' | t }}
+                        </button>
+                      }
+                      <div>
+                        {{ 'content.logoAlt' | t }} ·
+                        <app-content-copy [value]="b.logoAlt" label="content.logoAlt" />
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+            @if (b.kind === 'cards' || b.kind === 'list') {
+              @if (editor && editing()) {
+                <div class="d-flex gap-2 my-2 align-items-center small text-body-secondary">
+                  <span>{{ 'content.reorder' | t }}</span>
+                </div>
+              }
+              <ul
+                cdkDropList
+                [cdkDropListDisabled]="!editing()"
+                (cdkDropListDropped)="
+                  editor?.move(b.items, $event.previousIndex, $event.currentIndex)
+                "
+                class="list-unstyled mt-3"
+                [class]="
+                  b.kind === 'cards'
+                    ? 'site-case-study__architecture-list'
+                    : 'site-case-study__decision-list'
+                "
+              >
+                @for (i of b.items; track i.key; let index = $index) {
+                  <li
+                    cdkDrag
+                    [cdkDragDisabled]="!editing() || !!i.removed"
+                    [attr.data-change]="editor?.mark(i)"
+                    [class.order-row]="editing()"
+                  >
+                    @if (editor && editing()) {
+                      @let delta = editor.itemPosition(b, i);
+                      <div class="order-tools">
+                        @if (!i.removed) {
+                          <span
+                            cdkDragHandle
+                            tabindex="0"
+                            class="grip"
+                            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                            [attr.aria-label]="
+                              ('content.position' | t) +
+                              ' ' +
+                              (index + 1) +
+                              ' · ' +
+                              copy(i.title || i.body)
+                            "
+                            [title]="'adminCollection.reorderHint' | t"
+                            (keydown.alt.arrowup)="
+                              editor.move(b.items, index, index - 1); $event.preventDefault()
+                            "
+                            (keydown.alt.arrowdown)="
+                              editor.move(b.items, index, index + 1); $event.preventDefault()
+                            "
+                          >
+                            <span class="fs-5" aria-hidden="true">⠿</span>
+                            @if (delta) {
+                              <strong class="rounded px-2 text-nowrap" data-change="modified">{{
+                                delta
+                              }}</strong>
+                            }
+                          </span>
+                        }
+                        <app-content-action
+                          action="content.removeItem"
+                          [name]="copy(i.title || i.body)"
+                          [remove]="true"
+                          [restore]="i.removed"
+                          (activate)="editor.toggle(b.items, i)"
+                        />
+                      </div>
+                    }
+                    <article
+                      [class.site-case-study__card]="b.kind === 'cards'"
+                      [attr.inert]="i.removed ? '' : null"
+                    >
+                      @if (i.title) {
+                        <h3 class="h5 fw-semibold mb-0">
+                          <app-content-copy [value]="i.title" label="content.heading" />
+                        </h3>
+                      }
+                      <p class="mb-0" [class.text-body-secondary]="b.kind === 'cards'">
+                        <app-content-copy [value]="i.body" />
+                      </p>
+                      @if (b.kind === 'cards') {
+                        @if (editor && editing()) {
+                          <div class="site-case-study__technologies">
+                            <div
+                              cdkDropList
+                              cdkDropListOrientation="mixed"
+                              class="d-flex flex-wrap gap-2"
+                              (cdkDropListDropped)="
+                                editor.move(
+                                  i.technologies,
+                                  $event.previousIndex,
+                                  $event.currentIndex
+                                )
+                              "
+                            >
+                              @for (tech of i.technologies; track tech; let index = $index) {
+                                @let delta = editor.techPosition(i, tech);
+                                <span
+                                  cdkDrag
+                                  class="tech-chip border rounded-pill"
+                                  [attr.data-change]="
+                                    editor.initialTech(i).includes(tech)
+                                      ? delta
+                                        ? 'modified'
+                                        : ''
+                                      : 'added'
+                                  "
+                                >
+                                  <span
+                                    cdkDragHandle
+                                    tabindex="0"
+                                    class="grip"
+                                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                                    [title]="'adminCollection.reorderHint' | t"
+                                    (keydown.alt.arrowup)="
+                                      editor.move(i.technologies, index, index - 1);
+                                      $event.preventDefault()
+                                    "
+                                    (keydown.alt.arrowdown)="
+                                      editor.move(i.technologies, index, index + 1);
+                                      $event.preventDefault()
+                                    "
+                                  >
+                                    <span aria-hidden="true">⠿</span> {{ tech }}
+                                    @if (delta) {
+                                      <strong class="text-nowrap">{{ delta }}</strong>
+                                    }
+                                  </span>
+                                  <app-content-action
+                                    action="content.removeTech"
+                                    [compact]="true"
+                                    [name]="tech"
+                                    [remove]="true"
+                                    (activate)="editor.toggleTech(i, tech)"
+                                  />
+                                </span>
+                              }
+                            </div>
+                            @for (tech of editor.removedTech(i); track tech) {
+                              <span
+                                class="tech-chip border rounded-pill mt-2 me-2"
+                                data-change="removed"
+                              >
+                                <s>{{ tech }}</s>
+                                <app-content-action
+                                  action="content.restore"
+                                  [name]="tech"
+                                  [restore]="true"
+                                  (activate)="editor.toggleTech(i, tech)"
+                                />
+                              </span>
+                            }
+                            <div class="d-flex gap-2 align-items-center mt-2">
+                              <input
+                                #newTech
+                                class="form-control form-control-sm w-auto"
+                                maxlength="100"
+                                [attr.aria-label]="'content.tech' | t"
+                                [placeholder]="'content.tech' | t"
+                                (input)="validateTech(newTech, i)"
+                                (keydown.enter)="addTech(newTech, i)"
+                              />
+                              <app-content-action
+                                action="content.addTech"
+                                [disabled]="
+                                  !newTech.value.trim() ||
+                                  i.technologies.includes(newTech.value.trim())
+                                "
+                                (activate)="addTech(newTech, i)"
+                              />
+                            </div>
+                            @if (i.technologies.includes(newTech.value.trim())) {
+                              <span class="small text-danger">{{
+                                'content.duplicateTech' | t
+                              }}</span>
+                            }
+                          </div>
+                        } @else {
+                          <div class="site-case-study__technologies d-flex flex-wrap gap-2">
+                            @for (tech of i.technologies; track tech) {
+                              <span class="badge rounded-pill border text-body-secondary">{{
+                                tech
+                              }}</span>
+                            }
+                          </div>
+                        }
+                      }
+                    </article>
+                  </li>
+                }
+              </ul>
+              @if (editor && editing()) {
+                <app-content-action
+                  action="content.addItem"
+                  [name]="copy(b.title)"
+                  (activate)="editor.addItem(b)"
+                />
+              }
+            }
+          </div>
+          @if (editor && editing()) {
+            <div class="controls">
+              @if (!b.removed && !b.links.length) {
+                <button class="btn btn-sm btn-outline-secondary" (click)="editor.addAction(b)">
+                  + {{ 'content.link' | t }}
+                </button>
+              }
+              @if (b.kind !== 'hero') {
+                <button
+                  class="btn btn-sm btn-link text-danger ms-auto"
+                  (click)="editor.toggle(d.page.blocks, b)"
+                >
+                  {{ b.removed ? ('content.restore' | t) : '− ' + ('content.removeBlock' | t) }}
+                </button>
+              }
+            </div>
+          }
+        </section>
+      }
+    </div>
+    @if (editor && editing()) {
+      <div class="controls">
+        <button class="btn btn-sm btn-outline-success" (click)="editor.addBlock('text')">
+          + {{ 'content.section' | t }}
+        </button>
+        <button class="btn btn-sm btn-outline-success" (click)="editor.addBlock('cards')">
+          + {{ 'content.cards' | t }}
+        </button>
+        <button class="btn btn-sm btn-outline-success" (click)="editor.addBlock('list')">
+          + {{ 'content.list' | t }}
+        </button>
+        @if (slug() === 'updates') {
+          <button class="btn btn-sm btn-success" (click)="editor.addEntry()">
+            + {{ 'content.entry' | t }}
+          </button>
+        }
+      </div>
+    }
+    @if (slug() === 'updates') {
+      <div class="updates-page__timeline mt-4">
+        @for (group of groups(); track group.datetime) {
+          <section class="updates-page__month">
+            <time
+              class="updates-page__month-label h5 fw-semibold"
+              [attr.datetime]="group.datetime"
+              >{{ group.label }}</time
+            >
+            <div class="updates-page__entries">
+              @for (entry of group.entries; track entry.slug) {
+                <article class="updates-page__entry" [attr.data-change]="editor?.mark(entry)">
+                  @if (editor && editing()) {
+                    <app-content-action
+                      class="float-end ms-2"
+                      action="content.removeEntry"
+                      [name]="copy(entry.title)"
+                      [remove]="true"
+                      [restore]="entry.removed"
+                      (activate)="editor.toggle(d.updates, entry)"
+                    />
+                  }
+                  <div [attr.inert]="entry.removed ? '' : null">
+                    <h3 class="h5 fw-semibold mb-2">
+                      <app-content-copy [value]="entry.title" label="content.heading" />
+                    </h3>
+                    <p class="text-body-secondary mb-3">
+                      <app-content-copy [value]="entry.summary" />
+                    </p>
+                    <div
+                      class="d-flex flex-wrap gap-2"
+                      [attr.data-change]="editor?.mark(entry, 'tags')"
+                    >
+                      @for (t of entry.tags; track t) {
+                        <span class="badge rounded-pill border text-body-secondary">{{
+                          tag(t)
+                        }}</span>
+                      }
+                    </div>
+                    @if (editor && editing()) {
+                      <div class="controls">
+                        <input
+                          class="form-control form-control-sm"
+                          type="month"
+                          #month
+                          [attr.data-change]="editor.mark(entry, 'month')"
+                          [attr.aria-label]="'content.month' | t"
+                          [value]="entry.month"
+                          (change)="editor.changeMonth(entry, month.value)"
+                        />
+                        <details>
+                          <summary>{{ 'content.tags' | t }}</summary>
+                          <div class="controls">
+                            @for (t of d.tags; track t.slug) {
+                              @if (!t.removed) {
+                                <label
+                                  ><input
+                                    type="checkbox"
+                                    [checked]="entry.tags.includes(t.slug)"
+                                    (change)="editor.toggleTag(entry, t)"
+                                  />
+                                  {{ copy(t.label) }}</label
+                                >
+                              }
+                            }
+                          </div>
+                        </details>
+                      </div>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    }
+  </div>
+} @else if (data() === null) {
+  <div class="container py-5" role="alert">
+    {{ (slug() === 'updates' ? 'updates.unavailable' : 'siteBuild.unavailable') | t }}
+    <button class="btn btn-outline-secondary" (click)="retry.set(retry() + 1)">
+      {{ 'i18n.startupError.retry' | t }}
+    </button>
+  </div>
+}

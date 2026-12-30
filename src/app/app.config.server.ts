@@ -9,6 +9,7 @@ import { SKIP_I18N_STARTUP, appConfig } from './app.config';
 import { serverRoutes } from './app.routes.server';
 import {
   SSR_API_ORIGIN,
+  SSR_CONTENT_ORIGIN,
   SSR_I18N_ORIGIN,
   serverApiOriginInterceptor,
 } from './core/http/server-api-origin.interceptor';
@@ -28,6 +29,10 @@ const serverConfig: ApplicationConfig = {
       useFactory: () => readRequiredOrigin('SSR_API_ORIGIN'),
     },
     {
+      provide: SSR_CONTENT_ORIGIN,
+      useFactory: () => readRequiredOrigin('SSR_CONTENT_ORIGIN'),
+    },
+    {
       provide: SSR_I18N_ORIGIN,
       useFactory: () => readRequiredOrigin('SSR_I18N_ORIGIN'),
     },
@@ -37,11 +42,17 @@ const serverConfig: ApplicationConfig = {
     },
     {
       provide: HTTP_TRANSFER_CACHE_ORIGIN_MAP,
-      useFactory: (apiOrigin: string, i18nOrigin: string, publicOrigin: string) => ({
+      useFactory: (
+        apiOrigin: string,
+        i18nOrigin: string,
+        contentOrigin: string,
+        publicOrigin: string,
+      ) => ({
         [apiOrigin]: publicOrigin,
         [i18nOrigin]: publicOrigin,
+        [contentOrigin]: publicOrigin,
       }),
-      deps: [SSR_API_ORIGIN, SSR_I18N_ORIGIN, SSR_PUBLIC_ORIGIN],
+      deps: [SSR_API_ORIGIN, SSR_I18N_ORIGIN, SSR_CONTENT_ORIGIN, SSR_PUBLIC_ORIGIN],
     },
   ],
 };

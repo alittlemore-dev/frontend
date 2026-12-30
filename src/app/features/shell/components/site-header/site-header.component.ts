@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -37,6 +38,10 @@ import { UnsavedChangesService } from '../../../../core/unsaved-changes/unsaved-
   styleUrl: './site-header.component.scss',
 })
 export class SiteHeaderComponent {
+  readonly previewLanguage = input<LanguageCode | null>(null);
+  readonly previewSettings = computed(() =>
+    this.i18n.translateForLanguage(this.previewLanguage() ?? 'ru', 'shell.settings'),
+  );
   readonly settingsService = inject(AccountSettingsService);
   private readonly themeService = inject(ThemeService);
   private readonly authService = inject(AuthService);

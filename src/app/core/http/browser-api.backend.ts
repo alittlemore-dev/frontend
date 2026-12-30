@@ -15,7 +15,9 @@ export class BrowserApiBackend implements HttpBackend {
     }
 
     const explicitService =
-      /^\/api\/(auth|personal-workspace|competency|i18n|infra)(?:\/|\?|$)/.test(request.url);
+      /^\/api\/(auth|personal-workspace|competency|content|i18n|infra)(?:\/|\?|$)/.test(
+        request.url,
+      );
     const publicApiUrl = explicitService
       ? request.url
       : request.url.replace(/^\/api\//, '/api/competency/');

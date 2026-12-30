@@ -110,6 +110,9 @@ export async function startSsrFixture(options = {}) {
     i18nRequests.push(req.url);
     backendHandler(req, res);
   };
+  const contentBackend = http.createServer(backendHandler);
+  await listen(contentBackend, 0);
+  process.env.SSR_CONTENT_ORIGIN = `http://127.0.0.1:${contentBackend.address().port}`;
   const i18nBackend = http.createServer(i18nHandler);
   await listen(i18nBackend, 0);
   process.env.SSR_I18N_ORIGIN = `http://127.0.0.1:${i18nBackend.address().port}`;
@@ -118,6 +121,7 @@ export async function startSsrFixture(options = {}) {
       '/openapi/auth.json': '/api/auth/login',
       '/openapi/competency.json': '/api/articles',
       '/openapi/personal-workspace.json': '/api/resumes',
+      '/openapi/content.json': '/api/content/pages',
       '/openapi/i18n.json': '/api/i18n/languages',
     };
     const schemaPath = schemaPaths[req.url];
@@ -160,7 +164,7 @@ export async function startSsrFixture(options = {}) {
     requests,
     i18nRequests,
     async close() {
-      await Promise.all([closeServer(frontend), closeServer(backend), closeServer(i18nBackend)]);
+      await Promise.all([closeServer(frontend), closeServer(backend), closeServer(i18nBackend),closeServer(contentBackend)]);
     },
   };
 }
@@ -186,6 +190,10 @@ function createFrontendServer(serverHandler, backendHandler, i18nHandler) {
         return;
       }
 
+      if(url.pathname.startsWith('/api/content/')) {
+        backendHandler(req,res);
+        return;
+      }
       if (url.pathname.startsWith('/api/competency/')) {
         req.url = `${url.pathname.replace('/api/competency/', '/api/')}${url.search}`;
         backendHandler(req, res);
@@ -399,6 +407,25 @@ function createMockBackendHandler(requests) {
 
     res.setHeader('Content-Type', 'application/json');
 
+    if (url.pathname.startsWith('/api/content/')) {
+      const source = {key:'source-code',href:'https://github.com/alittlemore-dev',label:'Source code',kind:'project',position:1};
+      const updates = url.pathname.endsWith('/updates');
+      const title = updates ? 'Updates' : 'How this site is built';
+      const page = {
+        slug: url.pathname.split('/').at(-1), seoTitle:title, seoDescription:'Public site',
+        blocks:[{key:'hero',kind:'hero',title,body:updates?'Major changes to the portfolio and articles site':'Engineering case study of a production-minded portfolio and articles site.',items:[],links:[{siteLink:source.key,label:source.label}]},
+          {key:'design',kind:'cards',title:'Architecture',items:[{key:'front',title:'Frontend',body:'Angular hybrid SSR/CSR and backend-driven i18n.',technologies:[]}],links:[]}],
+      };
+      const data = {
+        '/api/content/links':[source],
+        '/api/content/pages/updates':page,
+        '/api/content/pages/how-this-site-is-built':page,
+        '/api/content/updates':['2026-07','2024-09'].map(month=>({month,slug:month,title:'Публичный SEO-контур вышел в SSR',summary:'SSR smoke',tags:[],position:1})),
+        '/api/content/tags':[],
+      };
+      writeJson(res,data[url.pathname]);
+      return;
+    }
     if (url.pathname === '/api/i18n/languages') {
       writeJson(res, {
         defaultLanguage: 'ru',

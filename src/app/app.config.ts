@@ -101,6 +101,7 @@ export function shouldTransferCacheRequest(req: HttpRequest<unknown>): boolean {
 
   const pathname = readPathname(req.url);
   return (
+    /^\/api\/content\/(?:pages(?:\/[\w-]+)?|updates|tags|links)$/.test(pathname) ||
     pathname.startsWith('/api/articles/detail/') ||
     pathname.startsWith('/api/competency-matrix/items/public/') ||
     pathname === '/api/articles/public-stats' ||

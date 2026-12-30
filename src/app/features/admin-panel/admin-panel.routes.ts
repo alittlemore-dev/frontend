@@ -1,4 +1,6 @@
-import { Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
+import { CONTENT_PAGES } from '../../core/content/content.model';
+import { CONTENT_TITLES } from './admin-panel-navigation';
 import { teamGuard } from '../../core/auth/auth.guard';
 import { adminUnsavedChangesGuard } from './guards/admin-unsaved-changes.guard';
 
@@ -22,6 +24,24 @@ export const adminPanelRoutes: Routes = [
         loadComponent: () =>
           import('./pages/dashboard-page.component').then((m) => m.DashboardPageComponent),
       },
+      {
+        path: 'content',
+        pathMatch: 'full',
+        redirectTo: 'content/how-this-site-is-built',
+      },
+      {
+        path: 'content/footer',
+        pathMatch: 'full',
+        redirectTo: 'content/contacts',
+      },
+      ...CONTENT_PAGES.map((slug): Route => ({
+        path: 'content/' + slug,
+        title: CONTENT_TITLES[slug],
+        data: { contentPage: slug },
+        canDeactivate: [adminUnsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/content/content-editor.component').then((m) => m.ContentEditorComponent),
+      })),
       {
         path: 'articles',
         title: 'articles.title',

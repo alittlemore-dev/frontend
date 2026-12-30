@@ -43,6 +43,7 @@ describe('Unified OpenAPI', () => {
     clock = 0;
     fetchSchema = jest.fn<typeof fetch>().mockImplementation(async (input) => {
       const path = new URL(String(input)).pathname;
+      if (path === '/openapi/content.json') return jsonResponse(schema('/api/content/pages'));
       if (path === '/openapi/auth.json') {
         const doc = schema('/api/auth/account/me');
         doc.security = [{ bearerAuth: [] }];
@@ -75,6 +76,7 @@ describe('Unified OpenAPI', () => {
   it('preserves protected admin operations and PAT scope descriptions at the external service paths', async () => {
     fetchSchema.mockImplementation(async (input) => {
       const path = new URL(String(input)).pathname;
+      if (path === '/openapi/content.json') return jsonResponse(schema('/api/content/pages'));
       if (path === '/openapi/competency.json') {
         const doc = schema('/api/admin/competency-matrix/questions');
         doc.paths!['/api/admin/competency-matrix/questions'].get!.description =
@@ -116,6 +118,7 @@ describe('Unified OpenAPI', () => {
       '/api/auth/account/me',
       '/api/competency/articles',
       '/api/personal-workspace/resumes',
+      '/api/content/pages',
       '/api/i18n/languages',
     ]);
     expect(doc.info.title).toBe('alittlemore.dev API');
@@ -131,7 +134,7 @@ describe('Unified OpenAPI', () => {
       'PersonalWorkspacebearerAuth',
     ]);
     const operations = Object.values(doc.paths!).map((item) => item.get!);
-    expect(new Set(operations.map((operation) => operation.operationId)).size).toBe(4);
+    expect(new Set(operations.map((operation) => operation.operationId)).size).toBe(5);
     expect(operations[1].tags).toEqual(['Competency / items']);
     for (const operation of operations) {
       const response = operation.responses['200'];
@@ -146,13 +149,14 @@ describe('Unified OpenAPI', () => {
         (item) => 'type' in item && item.type === 'number',
       ),
     ).toBe(true);
-    expect(fetchSchema).toHaveBeenCalledTimes(4);
+    expect(fetchSchema).toHaveBeenCalledTimes(5);
     expect(fetchSchema.mock.calls.every(([, options]) => options?.redirect === 'error')).toBe(true);
   });
 
   it('keeps conflicting nested file schemas and bearer security attached to their own service', async () => {
     fetchSchema.mockImplementation(async (input) => {
       const path = new URL(String(input)).pathname;
+      if (path === '/openapi/content.json') return jsonResponse(schema('/api/content/pages'));
       if (path === '/openapi/competency.json' || path === '/openapi/personal-workspace.json') {
         const purpose = path === '/openapi/competency.json' ? 'article_image' : 'resume_attachment';
         const doc = schema('/api/files');
@@ -236,12 +240,12 @@ describe('Unified OpenAPI', () => {
   it('shares an in-flight refresh and expires the complete cache after 30 seconds', async () => {
     const [first, concurrent] = await Promise.all([aggregator.getSchema(), aggregator.getSchema()]);
     expect(first).toBe(concurrent);
-    expect(fetchSchema).toHaveBeenCalledTimes(4);
+    expect(fetchSchema).toHaveBeenCalledTimes(5);
     clock = 29_999;
     expect(await aggregator.getSchema()).toBe(first);
     clock = 30_000;
     expect(await aggregator.getSchema()).not.toBe(first);
-    expect(fetchSchema).toHaveBeenCalledTimes(8);
+    expect(fetchSchema).toHaveBeenCalledTimes(10);
   });
 
   it('rejects a failed service without returning a partial or expired schema and retries', async () => {
@@ -249,7 +253,7 @@ describe('Unified OpenAPI', () => {
     clock = 30_000;
     fetchSchema.mockResolvedValueOnce({ ok: false, status: 502 } as Response);
     await expect(aggregator.getSchema()).rejects.toThrow('Auth: HTTP 502');
-    expect(Object.keys((await aggregator.getSchema()).paths!)).toHaveLength(4);
+    expect(Object.keys((await aggregator.getSchema()).paths!)).toHaveLength(5);
   });
 
   it('identifies invalid JSON and malformed source documents', async () => {

@@ -23,6 +23,7 @@ const SOURCES: readonly SchemaSource[] = [
     path: '/openapi/personal-workspace.json',
     publicPrefix: '/api/personal-workspace',
   },
+  { name: 'Content', path: '/openapi/content.json', publicPrefix: null },
   { name: 'I18n', path: '/openapi/i18n.json', publicPrefix: null },
 ];
 
@@ -67,7 +68,9 @@ export class ApiSchemaAggregator {
     );
     const result = merge(inputs, { info: { title: 'alittlemore.dev API' } });
     if (isErrorResult(result)) {
-      throw new ApiSchemaError(`Auth, Competency, Personal Workspace, I18n: ${result.type}.`);
+      throw new ApiSchemaError(
+        `Auth, Competency, Personal Workspace, Content, I18n: ${result.type}.`,
+      );
     }
     result.output.servers = [{ url: '/' }];
     delete result.output.security;

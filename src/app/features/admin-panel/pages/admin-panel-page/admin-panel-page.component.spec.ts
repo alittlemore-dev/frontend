@@ -22,7 +22,7 @@ describe('AdminPanelPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AdminPanelPageComponent],
       providers: [
-        provideI18nTesting(),
+        provideI18nTesting({ 'content.title': 'Статический контент' }),
         { provide: BreakpointObserver, useValue: { observe: () => viewport } },
         { provide: AuthService, useValue: { canManageTeam, isOwner } },
         provideRouter([
@@ -60,6 +60,25 @@ describe('AdminPanelPageComponent', () => {
     canManageTeam.set(true);
     fixture.detectChanges();
     expect(link('/admin-panel/workspace/team')).not.toBeNull();
+  });
+  it('keeps three independent content destinations available without team access', async () => {
+    canManageTeam.set(false);
+    fixture.detectChanges();
+    const headings = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('nav h2'));
+    expect(headings.map((heading) => heading.textContent?.trim())).not.toContain('Рабочая область');
+    const section = headings.find(
+      (heading) => heading.textContent?.trim() === 'Статический контент',
+    );
+    expect(section).toBeDefined();
+    for (const page of ['how-this-site-is-built', 'updates', 'contacts']) {
+      const path = '/admin-panel/content/' + page;
+      expect(section!.parentElement?.contains(link(path))).toBe(true);
+      link(path)!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(router.url).toBe(path);
+      expect(link(path)?.getAttribute('aria-current')).toBe('page');
+    }
   });
   it('marks dashboard and follows a section link on the first click', async () => {
     expect(link('/admin-panel/dashboard')?.getAttribute('aria-current')).toBe('page');

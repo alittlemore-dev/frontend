@@ -1,0 +1,181 @@
+@let e = editor;
+@if (failed() || !sameUser()) {
+  <div class="alert alert-danger" role="alert">
+    {{ 'content.failure' | t }}
+    @if (sameUser()) {
+      <button class="btn btn-outline-secondary" (click)="load()">{{ 'shared.retry' | t }}</button>
+    }
+  </div>
+} @else if (e.work(); as d) {
+  <section class="editor">
+    <header class="tools">
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <h1 class="h4 mb-0 me-auto">{{ title | t }}</h1>
+        @if (e.dirty()) {
+          <span class="small fw-semibold">{{ 'content.draft' | t }}</span>
+          <button
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="e.saving() || e.readingLogo()"
+            (click)="discard()"
+          >
+            {{ 'content.discard' | t }}
+          </button>
+        }
+        <button
+          class="btn btn-sm btn-success"
+          [disabled]="e.saving() || e.readingLogo() || !e.dirty() || e.stale()"
+          (click)="save()"
+        >
+          {{ (e.saving() ? 'shared.loading' : 'content.save') | t }}
+        </button>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+        <div class="btn-group">
+          @for (lang of ['ru', 'en']; track lang) {
+            <button
+              class="btn btn-sm btn-outline-secondary"
+              [class.active]="lang === e.language()"
+              [attr.aria-pressed]="lang === e.language()"
+              (click)="selectLanguage(lang === 'ru' ? 'ru' : 'en')"
+            >
+              {{ lang.toUpperCase() }}
+            </button>
+          }
+        </div>
+        <select
+          class="form-select form-select-sm w-auto"
+          [attr.aria-label]="'content.width' | t"
+          #size
+          (change)="width.set(size.value)"
+        >
+          <option value="auto">{{ 'content.auto' | t }}</option>
+          <option value="768px">{{ 'content.tablet' | t }} · 768</option>
+          <option value="390px">{{ 'content.mobile' | t }} · 390</option>
+        </select>
+        <button
+          class="btn btn-sm btn-outline-secondary"
+          [attr.aria-pressed]="e.preview()"
+          (click)="e.preview.set(!e.preview())"
+        >
+          {{ (e.preview() ? 'content.edit' : 'content.preview') | t }}
+        </button>
+      </div>
+      @if (e.dirty()) {
+        <div class="small text-body-secondary mt-2">{{ 'content.publishScope' | t }}</div>
+      }
+      @if (e.unsafe()) {
+        <div class="text-danger" role="alert">{{ 'content.unsafe' | t }}</div>
+      }
+      @if (e.stale()) {
+        <div class="text-danger" role="alert">{{ 'content.stale' | t }}</div>
+      }
+      @if (e.message()) {
+        <div role="status" [class.text-danger]="e.message() !== 'content.saved'">
+          {{ e.message() | t }}
+        </div>
+      }
+    </header>
+    @if (e.editable()) {
+      <div class="d-flex flex-wrap gap-2 align-items-center my-2 small">
+        <span class="text-body-secondary me-auto">{{ 'content.hint' | t }}</span>
+        <div class="d-flex gap-2">
+          <span class="key" data-change="modified">{{ 'content.modified' | t }}</span>
+          <span class="key" data-change="added">{{ 'content.added' | t }}</span>
+          <span class="key" data-change="removed">{{ 'content.removed' | t }}</span>
+        </div>
+      </div>
+      @if (e.data(); as view) {
+        <details class="my-2">
+          <summary
+            [attr.data-change]="
+              e.mark(view.page, 'seoTitle') || e.mark(view.page, 'seoDescription')
+            "
+          >
+            SEO
+          </summary>
+          <div class="p-2">
+            <strong>{{ 'content.heading' | t }}</strong> ·
+            <app-content-copy [value]="view.page.seoTitle" />
+          </div>
+          <div class="p-2">
+            <strong>{{ 'content.description' | t }}</strong> ·
+            <app-content-copy [value]="view.page.seoDescription" />
+          </div>
+        </details>
+      }
+      @if (page === 'updates') {
+        <details class="my-2">
+          <summary>{{ 'content.tags' | t }}</summary>
+          <div class="d-flex flex-wrap gap-2 p-2">
+            @for (tag of d.tags; track tag.slug) {
+              <span class="border rounded p-2" [attr.data-change]="e.mark(tag)">
+                <span [attr.inert]="tag.removed ? '' : null"
+                  ><app-content-copy [value]="tag.label" label="content.label"
+                /></span>
+                <app-content-action
+                  action="content.removeTag"
+                  [name]="e.text(tag.label)"
+                  [remove]="true"
+                  [restore]="tag.removed"
+                  (activate)="e.toggle(d.tags, tag)"
+                />
+              </span>
+            }
+            <app-content-action action="content.addTag" (activate)="e.addTag()" />
+          </div>
+        </details>
+      }
+    }
+    <div
+      class="canvas rounded mt-3 mx-auto"
+      [style.width]="width()"
+      [attr.lang]="e.language()"
+      [class.compact]="width() === '390px'"
+    >
+      @if (page !== 'contacts') {
+        @if (e.preview()) {
+          <app-site-header [previewLanguage]="e.language()" inert />
+        }
+        <app-content-page [slug]="page" />
+      } @else if (e.editable()) {
+        @for (group of linkGroups; track group.kind) {
+          <section class="container py-3 border-top" [attr.aria-label]="group.title | t">
+            <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
+              <h2 class="h5 mb-0">{{ group.title | t }}</h2>
+              <app-content-action [action]="group.action" (activate)="e.addLink(group.kind)" />
+            </div>
+            @for (l of d.links; track l.key) {
+              @if (l.kind === group.kind) {
+                <div class="contact py-2" [attr.data-change]="e.mark(l)">
+                  <span [attr.inert]="l.removed ? '' : null"
+                    ><app-content-copy [value]="l.label" label="content.label"
+                  /></span>
+                  <input
+                    #url
+                    type="url"
+                    [disabled]="!!l.removed"
+                    class="form-control form-control-sm"
+                    [attr.data-change]="e.mark(l, 'href')"
+                    [attr.aria-label]="e.text(l.label) + ' URL'"
+                    [value]="l.href"
+                    (input)="l.href = url.value; e.changed()"
+                  />
+                  <app-content-action
+                    action="content.removeLink"
+                    [name]="e.text(l.label)"
+                    [remove]="true"
+                    [restore]="l.removed"
+                    (activate)="e.toggle(d.links, l)"
+                  />
+                </div>
+              }
+            }
+          </section>
+        }
+      }
+      <app-site-footer />
+    </div>
+  </section>
+} @else {
+  <p role="status">{{ 'shared.loading' | t }}</p>
+}

@@ -78,6 +78,7 @@ async function assertUnifiedApiDocs(frontendPort) {
     ['auth path', Boolean(schema.paths?.['/api/auth/login'])],
     ['competency path', Boolean(schema.paths?.['/api/competency/articles'])],
     ['workspace path', Boolean(schema.paths?.['/api/personal-workspace/resumes'])],
+    ['content path', Boolean(schema.paths?.['/api/content/pages'])],
     ['i18n path', Boolean(schema.paths?.['/api/i18n/languages'])],
   ], JSON.stringify(schema), 'unified API schema');
   for (const path of ['/api/docs', '/api/docs/initializer.js', '/api/docs/swagger-ui.css', '/api/docs/swagger-ui-bundle.js']) {
@@ -251,7 +252,8 @@ async function assertSiteBuildCaseStudyHtml(frontendPort, requests) {
     ],
     ['hreflang ru', html.includes('hreflang="ru"')],
     ['hreflang en', html.includes('hreflang="en"')],
-    ['no API request beyond i18n', pageRequests.every((entry) => !entry.includes('/api/articles/'))],
+    ['content API request',pageRequests.some(entry=>entry.includes('/api/content/pages/how-this-site-is-built'))],
+    ['no article API request', pageRequests.every((entry) => !entry.includes('/api/articles/'))],
     ['no noindex on case study', !html.includes('name="robots" content="noindex')],
   ];
   assertExpected(expected, html, 'site-build case study SSR');

@@ -1,4 +1,11 @@
 import { AdminPanelNavigationSection } from './models/admin-panel-navigation.model';
+import { CONTENT_PAGES, ContentPage } from '../../core/content/content.model';
+
+export const CONTENT_TITLES: Record<ContentPage, string> = {
+  'how-this-site-is-built': 'shell.footer.siteBuild',
+  updates: 'shell.footer.updates',
+  contacts: 'content.contacts',
+};
 
 export const ADMIN_PANEL_NAVIGATION_SECTIONS: readonly AdminPanelNavigationSection[] = [
   {
@@ -15,6 +22,19 @@ export const ADMIN_PANEL_NAVIGATION_SECTIONS: readonly AdminPanelNavigationSecti
         ownerOnly: false,
       },
     ],
+  },
+  {
+    key: 'content',
+    labelKey: 'content.title',
+    pages: CONTENT_PAGES.map((slug) => ({
+      key: 'content-' + slug,
+      icon: slug === 'updates' ? 'calendar' : 'document',
+      labelKey: CONTENT_TITLES[slug],
+      route: '/admin-panel/content/' + slug,
+      badgeTextKey: null,
+      adminOnly: false,
+      ownerOnly: false,
+    })),
   },
   {
     key: 'articles',

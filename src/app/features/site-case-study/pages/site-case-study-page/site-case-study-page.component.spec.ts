@@ -1,3 +1,5 @@
+import { ContentService } from '../../../../core/content/content.service';
+import { of } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SeoService } from '../../../../core/seo/seo.service';
@@ -6,43 +8,72 @@ import { SiteCaseStudyPageComponent } from './site-case-study-page.component';
 
 describe('SiteCaseStudyPageComponent', () => {
   let fixture: ComponentFixture<SiteCaseStudyPageComponent>;
-  let seoService: { setTranslatedMeta: jest.Mock };
+  let seoService: { setMeta: jest.Mock };
 
   beforeEach(async () => {
     seoService = {
-      setTranslatedMeta: jest.fn(),
+      setMeta: jest.fn(),
     };
 
     await TestBed.configureTestingModule({
       imports: [SiteCaseStudyPageComponent],
       providers: [
+        {
+          provide: ContentService,
+          useValue: {
+            page: () =>
+              of({
+                page: {
+                  seoTitle: 'Site title',
+                  seoDescription: 'Site description',
+                  blocks: [
+                    {
+                      kind: 'hero',
+                      key: 'hero',
+                      title: 'Как устроен этот сайт',
+                      logoAlt: 'Logo',
+                      body: 'Сайт объединяет статьи, матрицу компетенций и разбор собственной архитектуры.',
+                      links: [
+                        { siteLink: 'github', label: 'Source' },
+                        { internalPath: '/competency/matrix', label: 'Matrix' },
+                      ],
+                    },
+                    {
+                      kind: 'cards',
+                      key: 'tech',
+                      title: 'Tech',
+                      links: [],
+                      items: [
+                        {
+                          key: 'back',
+                          body: 'Litestar, SQLAlchemy, Dishka и PostgreSQL.',
+                          technologies: [],
+                        },
+                        {
+                          key: 'front',
+                          body: 'Angular hybrid SSR/CSR и backend-driven i18n.',
+                          technologies: [],
+                        },
+                      ],
+                    },
+                    {
+                      kind: 'list',
+                      key: 'decisions',
+                      title: 'Decisions',
+                      links: [{ internalPath: '/competency/articles', label: 'Articles' }],
+                      items: [
+                        { key: 'a', body: 'Privacy-safe аналитика' },
+                        { key: 'b', body: 'Manifest-driven deploy env' },
+                      ],
+                    },
+                  ],
+                },
+                links: [{ key: 'github', href: 'https://github.com/alittlemore-dev' }],
+              }),
+          },
+        },
         provideRouter([]),
-        provideI18nTesting({
-          'siteBuild.hero.title': 'Как устроен этот сайт',
-          'siteBuild.hero.lead': 'Инженерный разбор production-подхода.',
-          'siteBuild.hero.sourceCode': 'Исходный код',
-          'siteBuild.problem.title': 'Задача',
-          'siteBuild.problem.body':
-            'Сайт объединяет статьи, матрицу компетенций и разбор собственной архитектуры.',
-          'siteBuild.architecture.title': 'Архитектура',
-          'siteBuild.architecture.backendTitle': 'Backend',
-          'siteBuild.architecture.backendBody': 'Litestar, SQLAlchemy, Dishka и PostgreSQL.',
-          'siteBuild.architecture.frontendTitle': 'Frontend',
-          'siteBuild.architecture.frontendBody': 'Angular hybrid SSR/CSR и backend-driven i18n.',
-          'siteBuild.architecture.infraTitle': 'Infrastructure',
-          'siteBuild.architecture.infraBody': 'nginx, Docker, MinIO, Valkey и TaskIQ.',
-          'siteBuild.architecture.apiAccessTitle': 'Безопасный AI-доступ',
-          'siteBuild.architecture.apiAccessBody': 'Защищённый контур для AI-черновиков.',
-          'siteBuild.decisions.title': 'Инженерные решения',
-          'siteBuild.decision.cleanArchitecture': 'Clean Architecture',
-          'siteBuild.decision.localizedContent': 'RU/EN локализация',
-          'siteBuild.decision.privacyAnalytics': 'Privacy-safe аналитика',
-          'siteBuild.decision.deployManifest': 'Manifest-driven deploy env',
-          'siteBuild.quality.title': 'Качество и эксплуатация',
-          'siteBuild.quality.body': 'Проверки качества, security gates и SSR smoke.',
-          'siteBuild.next.title': 'Что дальше',
-          'siteBuild.next.body': 'Performance, feeds, roadmap и deployment hardening.',
-        }),
+        provideI18nTesting(),
         { provide: SeoService, useValue: seoService },
       ],
     }).compileComponents();
@@ -52,9 +83,9 @@ describe('SiteCaseStudyPageComponent', () => {
   });
 
   it('sets localized SEO metadata for the canonical case-study page', () => {
-    expect(seoService.setTranslatedMeta).toHaveBeenCalledWith({
-      titleKey: 'siteBuild.seo.title',
-      descriptionKey: 'siteBuild.seo.description',
+    expect(seoService.setMeta).toHaveBeenCalledWith({
+      title: 'Site title',
+      description: 'Site description',
       canonicalPath: '/ru/how-this-site-is-built',
       alternates: [
         { language: 'ru', path: '/ru/how-this-site-is-built' },
@@ -79,8 +110,8 @@ describe('SiteCaseStudyPageComponent', () => {
     expect(pageText).toContain('Manifest-driven deploy env');
     expect(sourceLink).not.toBeNull();
     expect(sourceLink?.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(fixture.componentInstance.matrixLink()).toBe('/ru/competency/matrix');
-    expect(fixture.componentInstance.articlesLink()).toBe('/ru/competency/articles');
+    expect(fixture.nativeElement.querySelector('a[href="/ru/competency/matrix"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('a[href="/ru/competency/articles"]')).toBeTruthy();
   });
 
   it('serves the hero logo with responsive and LCP-friendly image hints', () => {

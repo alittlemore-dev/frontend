@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import {
   SSR_API_ORIGIN,
+  SSR_CONTENT_ORIGIN,
   SSR_I18N_ORIGIN,
   serverApiOriginInterceptor,
 } from './server-api-origin.interceptor';
@@ -14,12 +15,14 @@ describe('SSR API origins', () => {
         provideHttpClient(withInterceptors([serverApiOriginInterceptor])),
         provideHttpClientTesting(),
         { provide: SSR_API_ORIGIN, useValue: 'http://competency.internal' },
+        { provide: SSR_CONTENT_ORIGIN, useValue: 'http://content.internal' },
         { provide: SSR_I18N_ORIGIN, useValue: 'http://i18n.internal' },
       ],
     });
   });
 
   it.each([
+    ['/api/content/pages/updates', 'http://content.internal/api/content/pages/updates'],
     ['/api/i18n/languages', 'http://i18n.internal/api/i18n/languages'],
     ['/api/i18n/bundles/shared/en', 'http://i18n.internal/api/i18n/bundles/shared/en'],
     [

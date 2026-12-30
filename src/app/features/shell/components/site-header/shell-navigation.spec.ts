@@ -96,6 +96,11 @@ describe('Shared shell across localization bundles', () => {
         });
       const fixture = TestBed.createComponent(ShellHost);
       fixture.detectChanges();
+      http
+        .expectOne(
+          (r) => r.url.endsWith('/api/content/links') && r.params.get('language') === language,
+        )
+        .flush([]);
       const el: HTMLElement = fixture.nativeElement;
       const dialog = el.querySelector('dialog')!;
       dialog.showModal = () => {

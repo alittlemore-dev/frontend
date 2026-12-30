@@ -1,3 +1,5 @@
+import { ContentService } from '../../../../core/content/content.service';
+import { of } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideI18nTesting } from '../../../../testing/i18n-testing';
@@ -11,6 +13,44 @@ describe('SiteFooterComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SiteFooterComponent],
       providers: [
+        {
+          provide: ContentService,
+          useValue: {
+            links: () =>
+              of([
+                {
+                  kind: 'project',
+                  key: 'source-code',
+                  label: 'Исходный код',
+                  href: 'https://github.com/alittlemore-dev',
+                },
+                {
+                  kind: 'contact',
+                  key: 'github',
+                  label: 'Профиль GitHub',
+                  href: 'https://github.com/ALittleMoron',
+                },
+                {
+                  kind: 'contact',
+                  key: 'email',
+                  label: 'Эл. почта',
+                  href: 'mailto:d.lunev.dev@gmail.com',
+                },
+                {
+                  kind: 'contact',
+                  key: 'telegram',
+                  label: 'Профиль Telegram',
+                  href: 'https://t.me/alm_dmitriy_dev',
+                },
+                {
+                  kind: 'contact',
+                  key: 'linkedin',
+                  label: 'Профиль LinkedIn',
+                  href: 'https://www.linkedin.com/in/dmitriy-lunev/',
+                },
+              ]),
+          },
+        },
         provideRouter([]),
         provideI18nTesting({
           'shell.footer.api': 'API',

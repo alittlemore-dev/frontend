@@ -28,6 +28,8 @@ describe('BrowserApiBackend', () => {
 
   it.each([
     '/api/auth/login',
+    '/api/content/admin/workspace',
+    '/api/content/pages/updates',
     '/api/auth/account/me',
     '/api/personal-workspace/resumes',
     '/api/competency/articles',
