@@ -112,6 +112,10 @@ async function replaceCspNoncePlaceholders(response: Response, nonce: string): P
 }
 
 function setStaticCacheHeaders(res: express.Response, filePath: string): void {
+  if (filePath.endsWith('.webmanifest')) {
+    res.setHeader('Cache-Control', 'no-cache');
+    return;
+  }
   const cacheControl = HASHED_JAVASCRIPT_OR_CSS_PATTERN.test(filePath)
     ? IMMUTABLE_STATIC_CACHE_CONTROL
     : STABLE_STATIC_CACHE_CONTROL;

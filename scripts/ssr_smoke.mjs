@@ -1,3 +1,4 @@
+import { JSDOM } from 'jsdom';
 import { startSsrFixture } from './ssr_mock_app.mjs';
 
 let failure = null;
@@ -6,6 +7,7 @@ const { frontendPort, requests, i18nRequests } = fixture;
 
 try {
   await assertDiscoveryEndpoints(frontendPort);
+  await assertSiteManifest(frontendPort);
   await assertUnifiedApiDocs(frontendPort);
   await assertBrowserApiProxy(frontendPort);
   await assertUnnamespacedApiIsRejected(frontendPort);
@@ -65,6 +67,45 @@ async function assertPrivateHealthcheckClientRendering(frontendPort, requests) {
     ['no private backup request during SSR', requests.slice(requestStart).every((entry) => !entry.includes('/api/infra/'))],
     ['no backup metadata in HTML or transfer state', !/retained_sets|last_success_at|delivery_gap_count/.test(html)],
   ], html, 'private Healthcheck client rendering');
+}
+
+async function assertSiteManifest(frontendPort) {
+  const origin = `http://127.0.0.1:${frontendPort}`;
+  const manifestUrls = new Set();
+  for (const path of ['/ru/how-this-site-is-built', '/personal-workspace']) {
+    const page = await fetch(origin + path);
+    const { document } = new JSDOM(await page.text(), { url: page.url }).window;
+    const links = document.querySelectorAll('link[rel~="manifest"]');
+    assertExpected([
+      ['page available', page.ok],
+      ['one local manifest', links.length === 1 && new URL(links[0].href).origin === origin],
+    ], document.head.innerHTML, path);
+    manifestUrls.add(links[0].href);
+  }
+
+  const [url] = manifestUrls;
+  const response = await fetch(url);
+  const manifest = await response.json();
+  assertExpected([
+    ['shared manifest', manifestUrls.size === 1],
+    ['manifest response', response.ok && response.headers.get('content-type')?.startsWith('application/manifest+json')],
+    ['manifest revalidation', response.headers.get('cache-control') === 'no-cache'],
+    ['site-wide app', manifest.id === '/' && manifest.scope === '/' && manifest.start_url === '/'],
+    ['standalone launch', manifest.display === 'standalone'],
+    ['app name', manifest.name || manifest.short_name],
+  ], JSON.stringify(manifest), 'site web app');
+
+  for (const size of ['192x192', '512x512']) {
+    const icon = manifest.icons.find((item) => item.sizes === size);
+    assertExpected([['declared icon', icon?.src && icon.type?.startsWith('image/')]], url, size);
+    const src = new URL(icon.src, url);
+    assertExpected([['local icon', src.origin === origin]], src.href, size);
+    const image = await fetch(src);
+    await image.body?.cancel();
+    assertExpected([
+      ['available icon', image.ok && image.headers.get('content-type') === icon.type],
+    ], src.href, size);
+  }
 }
 
 async function assertUnifiedApiDocs(frontendPort) {
