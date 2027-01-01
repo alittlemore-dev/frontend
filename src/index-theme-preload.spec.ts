@@ -20,6 +20,30 @@ describe('theme preload script', () => {
     document.documentElement.removeAttribute('data-bs-theme');
   });
 
+  it('sets the browser color before startup and follows the active site theme', async () => {
+    localStorage.setItem('chosenTheme', 'dark');
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    try {
+      const page = frame.contentDocument!;
+      const html = readIndexHtml();
+      const preload = extractThemeScript(html);
+      page.open();
+      page.write(html.replace(preload.tag, `<script>${readThemePreloadScript()}`));
+      page.close();
+
+      const color = () => page.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content;
+      expect(color()).toBe('#141821');
+      page.documentElement.setAttribute('data-bs-theme', 'light');
+      await Promise.resolve();
+      expect(color()).toBe('#f3f4f6');
+      page.documentElement.setAttribute('data-bs-theme', 'dark');
+      await Promise.resolve();
+      expect(color()).toBe('#141821');
+    } finally {
+      frame.remove();
+    }
+  });
+
   it('applies the stored theme before Angular renders the app root', () => {
     const html = readIndexHtml();
     const themeScript = extractThemeScript(html);
